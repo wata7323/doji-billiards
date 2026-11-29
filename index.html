@@ -81,9 +81,6 @@ button{font-family:inherit;cursor:pointer}
 .rkf input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 10px;border:2px solid #d5dbe8;border-radius:10px;color:var(--cardink);user-select:text;-webkit-user-select:text}
 .rkf button{flex:none;border:0;border-radius:10px;background:var(--you);color:#fff;font-weight:800;font-size:15px;padding:0 14px}
 .rkf button:disabled{background:#c4cad8}
-.tabs{display:flex;gap:6px;justify-content:center;margin:0 0 10px}
-.tabs button{border:2px solid #d5dbe8;background:#fff;color:#4a5370;border-radius:999px;font-weight:700;font-size:14px;padding:6px 16px}
-.tabs button.on{background:var(--cardink);border-color:var(--cardink);color:#fff}
 #rkList{text-align:left;min-height:120px}
 #rkList .e{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid #eef1f7;font-size:15px}
 #rkList .e i{font-style:normal;font-weight:800;width:2.6em;text-align:right;color:#8a93a8;font-variant-numeric:tabular-nums}
@@ -145,7 +142,7 @@ button{font-family:inherit;cursor:pointer}
   <p><b>手玉落とし</b>：自分の白球を相手の白球に当てて、相手の白球をポケットに落とすと、自分に1点入ります。</p>
   <p>CPUはキューを構えてから突きます。CPUが狙っている球を先に弾き飛ばすと邪魔できます。連勝するとCPUが強くなります。</p>
   </details>
-  <div class="ver">同時ビリヤード｜ver. 0.4.0</div>
+  <div class="ver">同時ビリヤード｜ver. 0.4.1</div>
 </div></div>
 
 <div class="ov" id="pause"><div class="card">
@@ -173,7 +170,6 @@ button{font-family:inherit;cursor:pointer}
 <div class="ov" id="rank"><div class="card">
   <button class="x" aria-label="閉じる">×</button>
   <h2>最高連勝ランキング</h2>
-  <div class="tabs"><button data-per="day">今日</button><button data-per="all">全期間</button></div>
   <div id="rkList"></div>
 </div></div>
 <div id="toast"></div>
@@ -452,7 +448,7 @@ function predict(G, team, dx, dy) {
 
 // ================= 表示・入力・音 =================
 const $ = id => document.getElementById(id);
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 const cv = $('cv'), cx = cv.getContext('2d');
 const RAIL = 30;
 let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
@@ -959,7 +955,7 @@ window.addEventListener('pagehide', playLeave);
 
 // ---------- ランキング（最高連勝。送るのは、なまえ・連勝数・端末番号だけ） ----------
 const RK_NAME = /^[ぁ-ゖァ-ヺー]{1,8}$/;
-const rk = { data: null, per: 'day', busy: false };
+const rk = { data: null, busy: false };   // ランキングは全期間だけを見せる
 function devId() {   // 端末番号（1人1件のため。ランダムな数字だけ）
   let d = store.get('dev', '');
   if (!/^[0-9a-f]{16}$/.test(d)) { d = hex(8); store.set('dev', d); }
@@ -989,7 +985,7 @@ async function rkSubmit() {
     rk.data = j;
     if (j.id) { const ids = store.get('rk_ids', []); ids.unshift(j.id); store.set('rk_ids', ids.slice(0, 50)); }
     store.set('rk_sent', sc);   // この最高記録は送った（次に更新するまで「登録ずみ」）
-    const pos = [j.dpos ? `今日 <b>${j.dpos}位</b>` : '', j.pos ? `全期間 <b>${j.pos}位</b>` : ''].filter(Boolean).join('　');
+    const pos = j.pos ? `<b>${j.pos}位</b>` : '';
     $('rkMsg').innerHTML = j.id ? '登録しました！　' + pos : pos ? 'あなたの記録は　' + pos : '100位に 入りませんでした';
     rkBtn(true);
   } catch (e) {
@@ -1001,16 +997,14 @@ async function rkSubmit() {
 }
 async function rkOpen() {
   $('rank').classList.add('show'); $('rkList').innerHTML = '<p class="empty">読み込み中…</p>';
-  document.querySelectorAll('#rank .tabs button').forEach(b => b.classList.toggle('on', b.dataset.per === rk.per));
   try { const res = await fetch('/api/rank', { cache: 'no-store' }); if (!res.ok) throw 0; rk.data = await res.json(); } catch (e) { rk.data = null; }
   rkList();
 }
 function rkList() {
-  document.querySelectorAll('#rank .tabs button').forEach(b => b.classList.toggle('on', b.dataset.per === rk.per));
   const box = $('rkList'); box.innerHTML = '';
-  if (!rk.data || !Array.isArray(rk.data[rk.per])) { box.innerHTML = '<p class="empty">ランキングに つながりませんでした</p>'; return; }
-  const list = rk.data[rk.per], mine = new Set(store.get('rk_ids', []));
-  if (!list.length) { box.innerHTML = '<p class="empty">' + (rk.per === 'day' ? '今日はまだ だれも いません' : 'まだ だれも いません') + '</p>'; return; }
+  if (!rk.data || !Array.isArray(rk.data.all)) { box.innerHTML = '<p class="empty">ランキングに つながりませんでした</p>'; return; }
+  const list = rk.data.all, mine = new Set(store.get('rk_ids', []));
+  if (!list.length) { box.innerHTML = '<p class="empty">まだ だれも いません</p>'; return; }
   list.forEach((r, i) => {
     const el = document.createElement('div'); el.className = 'e' + (mine.has(r.id) ? ' me' : '') + (i < 3 ? ' top' : '');
     const n = document.createElement('i'), u = document.createElement('span'), s = document.createElement('b');
@@ -1088,7 +1082,6 @@ $('bShare').addEventListener('click', share);
 $('bRank').addEventListener('click', () => rkOpen());
 $('bRank2').addEventListener('click', () => rkOpen());
 $('rank').addEventListener('click', e => { if (e.target === $('rank') || e.target.closest('.x')) $('rank').classList.remove('show'); });
-document.querySelectorAll('#rank .tabs button').forEach(b => b.addEventListener('click', () => { rk.per = b.dataset.per; rkList(); }));
 $('rkGo').addEventListener('click', rkSubmit);
 $('rkName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') rkSubmit(); });
 $('bSave').addEventListener('click', save);
