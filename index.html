@@ -142,7 +142,7 @@ button{font-family:inherit;cursor:pointer}
   <p><b>手玉落とし</b>：自分の白球を相手の白球に当てて、相手の白球をポケットに落とすと、自分に1点入ります。</p>
   <p>CPUはキューを構えてから突きます。CPUが狙っている球を先に弾き飛ばすと邪魔できます。連勝するとCPUが強くなります。</p>
   </details>
-  <div class="ver">同時ビリヤード｜ver. 0.4.1</div>
+  <div class="ver">同時ビリヤード｜ver. 0.4.2</div>
 </div></div>
 
 <div class="ov" id="pause"><div class="card">
@@ -219,7 +219,7 @@ function makePockets() {
 function spawnPos(team) { return { x: P.TW / 2, y: team === 0 ? P.TH - P.spawnY : P.spawnY }; }
 function newGame(seed, lvl) {
   const G = { t: 0, phase: 'count', count: P.countT, left: P.matchT, ot: false, winner: -1, lvl: lvl | 0, rnd: rngOf(seed),
-    balls: [], cue: [], score: [0, 0], cd: [0, 0], cdMax: [1, 1], scr: [0, 0], ev: [], pk: makePockets(),
+    balls: [], cue: [], score: [0, 0], cd: [0, 0], cdMax: [1, 1], scr: [0, 0], buf: [null, null], ev: [], pk: makePockets(),
     stun: [0, 0], stunMax: [1, 1], smash: [0, 0], combo: [0, 0], lastIn: [-9, -9],
     stop: 0, lastStop: -9, ai: { aiming: false, think: 0, thinkMax: 1, plan: null, atk: false, smash: false },
     stats: { shots: [0, 0], scratch: [0, 0], pockets: 0, smash: [0, 0], stun: [0, 0], combo: [0, 0], ko: [0, 0] } };
@@ -233,16 +233,16 @@ function newGame(seed, lvl) {
 }
 function canShoot(G, team) { return G.phase === 'play' && G.cd[team] <= 0 && G.scr[team] <= 0 && G.stun[team] <= 0 && G.cue[team].alive; }
 function powSpeed(pow) { return P.vMin + (P.vMax - P.vMin) * clamp(pow, 0, 1); }
-// 突く。今突けないなら何もしない（false）。smash: 溜めスマッシュ
+// 突く。今突けないなら、突けるようになった瞬間に突く（予約）。手玉が落ちている間は予約しない。smash: 溜めスマッシュ
 function shoot(G, team, dx, dy, pow, smash = false) {
   const l = Math.hypot(dx, dy); if (!(l > 0)) return false;
   dx /= l; dy /= l; pow = smash ? 1 : clamp(pow, 0, 1);
-  if (!canShoot(G, team)) return false;
+  if (!canShoot(G, team)) { if ((G.phase === 'count' || G.phase === 'play') && G.cue[team].alive && G.scr[team] <= 0) G.buf[team] = { dx, dy, pow, smash }; return false; }
   const c = G.cue[team], v = smash ? P.vMax * P.smashMul : powSpeed(pow);
   c.vx = dx * v; c.vy = dy * v;
   G.cd[team] = G.cdMax[team] = (P.cdBase + P.cdPow * pow) * (smash ? P.smashCd : 1);
   G.smash[team] = smash ? P.smashT : 0;
-  c.by = -1; G.stats.shots[team]++; if (smash) G.stats.smash[team]++;
+  c.by = -1; G.buf[team] = null; G.stats.shots[team]++; if (smash) G.stats.smash[team]++;
   G.ev.push({ k: 'shot', team, pow, smash, x: c.x, y: c.y, dx, dy });
   return true;
 }
@@ -255,7 +255,7 @@ function onPocket(G, b, p) {
   G.ev.push({ k: 'pocket', kind: b.kind, team: tm, x: b.x, y: b.y, px: p.x, py: p.y, combo: n });
   if (!play) return;
   if (G.t - G.lastStop > P.stopGap) { G.stop = Math.max(G.stop, P.stopPocket); G.lastStop = G.t; }
-  if (b.kind === 'cue') { G.scr[tm] = P.scratchT; G.cd[tm] = 0; G.stun[tm] = 0; G.stats.scratch[tm]++; cueKO(G, b, p); return; }
+  if (b.kind === 'cue') { G.scr[tm] = P.scratchT; G.cd[tm] = 0; G.stun[tm] = 0; G.buf[tm] = null; G.stats.scratch[tm]++; cueKO(G, b, p); return; }   // 手玉が落ちたら予約も消す
   // 連続IN：待ち時間を0に戻す（しびれは消えない）
   if (n >= 2) { G.cd[tm] = 0; G.stats.combo[tm]++; G.ev.push({ k: 'combo', team: tm, n, x: p.x, y: p.y }); }
   G.score[tm]++; G.stats.pockets++;
@@ -323,7 +323,7 @@ function physics(G, dt) {
         // 白球アタック：白球どうしが強く当たると、当てられた側がしびれる
         if (play && a.kind === 'cue' && b.kind === 'cue' && -vn > P.stunV) {
           const at = va >= vb ? a : b, vi = at === a ? b : a, t = G.smash[at.team] > 0 ? P.stunSmash : P.stunT;
-          G.stun[vi.team] = G.stunMax[vi.team] = Math.max(G.stun[vi.team], t); G.stats.stun[at.team]++;
+          G.stun[vi.team] = G.stunMax[vi.team] = Math.max(G.stun[vi.team], t); G.buf[vi.team] = null; G.stats.stun[at.team]++;
           G.stop = Math.max(G.stop, P.stopStun); G.lastStop = G.t;
           G.ev.push({ k: 'stun', team: vi.team, by: at.team, x, y, smash: t === P.stunSmash });
         } else if (play && -vn > P.stopV && G.t - G.lastStop > P.stopGap) { G.stop = Math.max(G.stop, sm ? P.stopSmash : P.stopT); G.lastStop = G.t; }
@@ -353,6 +353,7 @@ function step(G, dt, ai = [1]) {
       if (G.scr[t] > 0) { G.scr[t] -= dt; if (G.scr[t] <= 0) { G.scr[t] = 0; respawn(G, t); } }
       if (G.stun[t] > 0) { G.stun[t] -= dt; if (G.stun[t] <= 0) { G.stun[t] = 0; G.ev.push({ k: 'unstun', team: t }); } }
       if (G.smash[t] > 0) G.smash[t] = Math.max(0, G.smash[t] - dt);
+      const bf = G.buf[t]; if (bf && canShoot(G, t)) shoot(G, t, bf.dx, bf.dy, bf.pow, bf.smash);
     }
     for (const t of ai) aiUpdate(G, t, dt);
   }
@@ -448,7 +449,7 @@ function predict(G, team, dx, dy) {
 
 // ================= 表示・入力・音 =================
 const $ = id => document.getElementById(id);
-const VERSION = '0.4.1';
+const VERSION = '0.4.2';
 const cv = $('cv'), cx = cv.getContext('2d');
 const RAIL = 30;
 let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
@@ -543,7 +544,8 @@ function release(e, cancel) {
   if (!IN.on || e.pointerId !== IN.id) return;
   IN.on = false; const pi = pullInfo(), ch = IN.charged; IN.hold = 0; IN.charged = false;
   if (cancel || !pi || !G || paused) return;
-  shoot(G, 0, pi.dx, pi.dy, pi.pow, ch && pi.pow >= 0.98);
+  const ok = shoot(G, 0, pi.dx, pi.dy, pi.pow, ch && pi.pow >= 0.98);
+  if (!ok && G.buf[0]) FX.bufHint = 0.6;
 }
 cv.addEventListener('pointerup', e => release(e, false));
 cv.addEventListener('pointercancel', e => release(e, true));
@@ -643,7 +645,7 @@ function drawCueState() {
     if (G.cd[0] > 0) {
       const f = 1 - G.cd[0] / G.cdMax[0];
       g.lineWidth = 4 * S; g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(X, Y, r, 0, 7); g.stroke();
-      g.strokeStyle = '#cfe3ff'; g.beginPath(); g.arc(X, Y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.stroke();
+      g.strokeStyle = G.buf[0] ? '#ffd23f' : '#cfe3ff'; g.beginPath(); g.arc(X, Y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.stroke();
     } else if (FX.readyPop > 0) {
       g.lineWidth = 3 * S; g.strokeStyle = `rgba(255,255,255,${FX.readyPop * 2})`; g.beginPath(); g.arc(X, Y, r + (0.5 - FX.readyPop) * 20 * S, 0, 7); g.stroke();
     }
@@ -738,6 +740,7 @@ function render(dt) {
   // 秒読み・大きな字
   if (G.phase === 'count') { const n = Math.ceil(G.count / (P.countT / 3)); txt(String(n), W / 2, ty(P.TH / 2), 110 * S + 30, '#fff'); }
   if (FX.big) { const b = FX.big; b.t += dt; const k = b.t / b.life; if (k >= 1) FX.big = null; else { const sc = k < 0.12 ? k / 0.12 : 1; txt(b.s, W / 2, ty(P.TH / 2), (b.size * S + 16) * (0.6 + 0.4 * sc), b.c, k > 0.75 ? (1 - k) / 0.25 : 1); } }
+  if (FX.bufHint > 0) { FX.bufHint -= dt; const c = G.cue[0]; if (c.alive) txt('予約', tx(c.x), ty(c.y) - 34 * S, 15 * S + 6, '#ffd23f', clamp(FX.bufHint * 3, 0, 1)); }
   if (IN.charged && IN.on) { const c = G.cue[0]; if (c.alive) txt('スマッシュ！', tx(c.x), ty(c.y) - 40 * S, 17 * S + 6, '#ffd23f', 0.6 + 0.4 * Math.sin(performance.now() / 60)); }
   if (G.stun[0] > 0) { const c = G.cue[0]; if (c.alive) txt('しびれ中…', tx(c.x), ty(c.y) + 40 * S, 14 * S + 6, '#ffe14d', 0.95); }
   drawTips(dt, pi, tx, ty, S);
