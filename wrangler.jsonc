@@ -1,5 +1,5 @@
 // Cloudflare Workers の設定（GitHub から自動で公開されるときに使われる）
-// worker.js：ランキングの API（/api/rank）、遊んだ回数の集計（/api/play）と集計ページ（/stats）。それ以外は index.html・og.png・sfx/ をそのまま配信する（.assetsignore に書いたもの以外は配信しない）
+// worker.js：ランキングの API（/api/rank）、遊んだ回数の集計（/api/play）と集計ページ（/stats）。それ以外は index.html・og.png をそのまま配信する（.assetsignore に書いたもの以外は配信しない）
 {
   // ↓ Cloudflare のダッシュボードで付ける Worker の名前と同じにする
   "name": "doji-billiards",

@@ -142,9 +142,10 @@ button{font-family:inherit;cursor:pointer}
   <p>次に突けるのは、白球のまわりの輪がたまってからです。強く突くほど、この待ち時間が長くなります。自分の白球を落とすと、白球が戻るまで突けません。</p>
   <p><b>連続IN</b>：自分の色を3秒以内に続けて落とすと、待ち時間なしですぐ突けます。</p>
   <p><b>白球アタック</b>：自分の白球を相手の白球に強く当てると、相手はしばらくしびれて突けません。スマッシュで当てると長くしびれます。CPUもねらってくるので、「！」が出たら逃げましょう。</p>
+  <p><b>手玉落とし</b>：自分の白球を相手の白球に当てて、相手の白球をポケットに落とすと、自分に1点入ります。</p>
   <p>CPUはキューを構えてから突きます。CPUが狙っている球を先に弾き飛ばすと邪魔できます。連勝するとCPUが強くなります。</p>
   </details>
-  <div class="ver">同時ビリヤード｜ver. 0.3.1</div>
+  <div class="ver">同時ビリヤード｜ver. 0.4.0</div>
 </div></div>
 
 <div class="ov" id="pause"><div class="card">
@@ -210,7 +211,7 @@ const P = {
   // 手応え
   stopV: 900, stopT: 0.05, stopGap: 0.3, stopPocket: 0.035, stopStun: 0.09, stopSmash: 0.08,
   // 最後の1球のスロー
-  slowNear: 260, slowDot: 0.93, slowK: 0.25, slowZoom: 1.3, slowEta: 0.9,
+  slowNear: 260, slowAim: 0.75, slowK: 0.25, slowZoom: 1.3, slowEta: 0.9,   // slowAim：進む線とポケットの中心のずれが、落ちる半径のこの割合以内ならスロー
 };
 function rngOf(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -222,10 +223,10 @@ function makePockets() {
 function spawnPos(team) { return { x: P.TW / 2, y: team === 0 ? P.TH - P.spawnY : P.spawnY }; }
 function newGame(seed, lvl) {
   const G = { t: 0, phase: 'count', count: P.countT, left: P.matchT, ot: false, winner: -1, lvl: lvl | 0, rnd: rngOf(seed),
-    balls: [], cue: [], score: [0, 0], cd: [0, 0], cdMax: [1, 1], scr: [0, 0], buf: [null, null], ev: [], pk: makePockets(),
+    balls: [], cue: [], score: [0, 0], cd: [0, 0], cdMax: [1, 1], scr: [0, 0], ev: [], pk: makePockets(),
     stun: [0, 0], stunMax: [1, 1], smash: [0, 0], combo: [0, 0], lastIn: [-9, -9],
     stop: 0, lastStop: -9, ai: { aiming: false, think: 0, thinkMax: 1, plan: null, atk: false, smash: false },
-    stats: { shots: [0, 0], scratch: [0, 0], pockets: 0, smash: [0, 0], stun: [0, 0], combo: [0, 0] } };
+    stats: { shots: [0, 0], scratch: [0, 0], pockets: 0, smash: [0, 0], stun: [0, 0], combo: [0, 0], ko: [0, 0] } };
   const R = P.R, cx = P.TW / 2, cy = P.TH / 2, dx = R * 1.02, dy = R * 2 * 0.866 * 1.02;
   // 点対称（色を入れ替えて180度回すと同じ）に並べ、どちらにも有利にしない
   const rack = [[-3 * dx, 0, 0], [3 * dx, 0, 1], [-dx, 0, 1], [dx, 0, 0], [-dx, -dy, 0], [dx, -dy, 1], [dx, dy, 1], [-dx, dy, 0], [0, -2 * dy, 0], [0, 2 * dy, 1]];
@@ -236,16 +237,16 @@ function newGame(seed, lvl) {
 }
 function canShoot(G, team) { return G.phase === 'play' && G.cd[team] <= 0 && G.scr[team] <= 0 && G.stun[team] <= 0 && G.cue[team].alive; }
 function powSpeed(pow) { return P.vMin + (P.vMax - P.vMin) * clamp(pow, 0, 1); }
-// 突く。今突けないなら、突けるようになった瞬間に突く（入力を捨てない）。smash: 溜めスマッシュ
+// 突く。今突けないなら何もしない（false）。smash: 溜めスマッシュ
 function shoot(G, team, dx, dy, pow, smash = false) {
   const l = Math.hypot(dx, dy); if (!(l > 0)) return false;
   dx /= l; dy /= l; pow = smash ? 1 : clamp(pow, 0, 1);
-  if (!canShoot(G, team)) { if (G.phase === 'count' || G.phase === 'play') G.buf[team] = { dx, dy, pow, smash }; return false; }
+  if (!canShoot(G, team)) return false;
   const c = G.cue[team], v = smash ? P.vMax * P.smashMul : powSpeed(pow);
   c.vx = dx * v; c.vy = dy * v;
   G.cd[team] = G.cdMax[team] = (P.cdBase + P.cdPow * pow) * (smash ? P.smashCd : 1);
   G.smash[team] = smash ? P.smashT : 0;
-  G.buf[team] = null; G.stats.shots[team]++; if (smash) G.stats.smash[team]++;
+  c.by = -1; G.stats.shots[team]++; if (smash) G.stats.smash[team]++;
   G.ev.push({ k: 'shot', team, pow, smash, x: c.x, y: c.y, dx, dy });
   return true;
 }
@@ -258,12 +259,21 @@ function onPocket(G, b, p) {
   G.ev.push({ k: 'pocket', kind: b.kind, team: tm, x: b.x, y: b.y, px: p.x, py: p.y, combo: n });
   if (!play) return;
   if (G.t - G.lastStop > P.stopGap) { G.stop = Math.max(G.stop, P.stopPocket); G.lastStop = G.t; }
-  if (b.kind === 'cue') { G.scr[tm] = P.scratchT; G.cd[tm] = 0; G.stun[tm] = 0; G.buf[tm] = null; G.stats.scratch[tm]++; return; }
+  if (b.kind === 'cue') { G.scr[tm] = P.scratchT; G.cd[tm] = 0; G.stun[tm] = 0; G.stats.scratch[tm]++; cueKO(G, b, p); return; }
   // 連続IN：待ち時間を0に戻す（しびれは消えない）
   if (n >= 2) { G.cd[tm] = 0; G.stats.combo[tm]++; G.ev.push({ k: 'combo', team: tm, n, x: p.x, y: p.y }); }
   G.score[tm]++; G.stats.pockets++;
   if (G.ot) return finish(G, b.team);
   if (G.score[b.team] >= P.need) finish(G, b.team);
+}
+// 手玉が落ちたとき：相手の手玉に当てられて（その後、持ち主が突く前・止まる前に）落ちたなら、当てた側に1点
+function cueKO(G, b, p) {
+  const by = b.by; b.by = -1;
+  if (by !== 1 - b.team || G.phase !== 'play') return;
+  G.score[by]++; G.stats.ko[by]++; G.stats.pockets++;
+  G.ev.push({ k: 'cueko', team: by, x: p.x, y: p.y });
+  if (G.ot) return finish(G, by);
+  if (G.score[by] >= P.need) finish(G, by);
 }
 function respawn(G, team) {
   const c = G.cue[team], p = spawnPos(team), R2 = (2 * P.R + 1) ** 2;
@@ -282,7 +292,7 @@ function physics(G, dt) {
       const sp = Math.hypot(b.vx, b.vy);
       if (sp > 0) {
         const ns = Math.max(0, sp - P.fric * h) * (1 - P.drag * h), k = ns / sp;
-        b.vx *= k; b.vy *= k; if (ns < 2) b.vx = b.vy = 0;
+        b.vx *= k; b.vy *= k; if (ns < 2) { b.vx = b.vy = 0; b.by = -1; }
       }
       b.x += b.vx * h; b.y += b.vy * h;
       // ポケット
@@ -313,10 +323,11 @@ function physics(G, dt) {
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
         if (-vn > 50) G.ev.push({ k: 'hit', x, y, v: -vn, cue: a.kind === 'cue' || b.kind === 'cue', smash: sm });
         const play = G.phase === 'play';
+        if (a.kind === 'cue' && b.kind === 'cue') { const at = va >= vb ? a : b; (at === a ? b : a).by = at.team; }   // 当てられた側（相手へ向かう速さが小さい方）の手玉にだけ、当てたチームを残す
         // 白球アタック：白球どうしが強く当たると、当てられた側がしびれる
         if (play && a.kind === 'cue' && b.kind === 'cue' && -vn > P.stunV) {
           const at = va >= vb ? a : b, vi = at === a ? b : a, t = G.smash[at.team] > 0 ? P.stunSmash : P.stunT;
-          G.stun[vi.team] = G.stunMax[vi.team] = Math.max(G.stun[vi.team], t); G.buf[vi.team] = null; G.stats.stun[at.team]++;
+          G.stun[vi.team] = G.stunMax[vi.team] = Math.max(G.stun[vi.team], t); G.stats.stun[at.team]++;
           G.stop = Math.max(G.stop, P.stopStun); G.lastStop = G.t;
           G.ev.push({ k: 'stun', team: vi.team, by: at.team, x, y, smash: t === P.stunSmash });
         } else if (play && -vn > P.stopV && G.t - G.lastStop > P.stopGap) { G.stop = Math.max(G.stop, sm ? P.stopSmash : P.stopT); G.lastStop = G.t; }
@@ -346,7 +357,6 @@ function step(G, dt, ai = [1]) {
       if (G.scr[t] > 0) { G.scr[t] -= dt; if (G.scr[t] <= 0) { G.scr[t] = 0; respawn(G, t); } }
       if (G.stun[t] > 0) { G.stun[t] -= dt; if (G.stun[t] <= 0) { G.stun[t] = 0; G.ev.push({ k: 'unstun', team: t }); } }
       if (G.smash[t] > 0) G.smash[t] = Math.max(0, G.smash[t] - dt);
-      const bf = G.buf[t]; if (bf && canShoot(G, t)) shoot(G, t, bf.dx, bf.dy, bf.pow, bf.smash);
     }
     for (const t of ai) aiUpdate(G, t, dt);
   }
@@ -442,7 +452,7 @@ function predict(G, team, dx, dy) {
 
 // ================= 表示・入力・音 =================
 const $ = id => document.getElementById(id);
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const cv = $('cv'), cx = cv.getContext('2d');
 const RAIL = 30;
 let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
@@ -465,65 +475,48 @@ function fit() {
 }
 addEventListener('resize', fit);
 
-// ---------- 音（Freesound の CC0 録音。出典は sfx/SFX_LICENSES.md） ----------
+// ---------- 音（その場で合成） ----------
 /*SND-START*/
-// 起動時に読み込んでおき、最初の操作で鳴らせるようにする。毎回、速さと音量を少し変えて鳴らす
-// 耳に痛くしない：電子音（beep・zap）は高い音を削る。音程のある音は揺らぎを小さくし、高さを変えるときは音階（ドレミ）の比にする。同時に鳴る音程のある音は1つにする
-const SND_FILES = ['clack', 'rail', 'cue', 'pocket', 'mine', 'thud', 'zap', 'charged', 'beep', 'win', 'lose', 'slow'];
-const SCALE = [1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2];   // ドレミファソラシド（連続INで1つずつ上がる）
-let AC = null, master = null; const BUF = {}, lastAt = {}, VOICES = {};
-try {
-  AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.06 });
-  // リミッター（重ねて鳴らしても音割れしないように）
-  const lim = AC.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.1;
-  const out = AC.createGain(); out.gain.value = 0.8;
-  master = AC.createGain(); master.gain.value = sound ? 1 : 0; master.connect(lim).connect(out).connect(AC.destination);
-  SND_FILES.forEach(n => fetch('sfx/' + n + '_01.mp3').then(r => { if (!r.ok) throw new Error(n + ': HTTP ' + r.status); return r.arrayBuffer(); })
-    .then(a => new Promise((ok, ng) => AC.decodeAudioData(a, ok, ng))).then(b => { BUF[n] = b; }).catch(e => console.warn('[SFX] 読み込み失敗:', e)));
-} catch (e) { AC = null; }
-function audio() { if (AC && AC.state !== 'running') AC.resume(); }
-const rnd = r => 1 + (Math.random() * 2 - 1) * r;
-// name: 音の名前 / vol: 音量 / rate: 再生の速さ / pr, vr: 毎回の揺らぎ / gap: 同じ音を続けて鳴らせる最短の間隔 / at: 遅らせる秒数
-// lp: この周波数より高い音を削る（耳に痛い電子音をやわらげる） / key: 間隔と同時数を数える単位
-function snd(name, { vol = 1, rate = 1, pr = 0.05, vr = 0.1, gap = 0.03, at = 0, lp = 0, key = name } = {}) {
-  if (!AC || !sound || AC.state !== 'running' || !BUF[name]) return;
-  const t = AC.currentTime; if (lastAt[key] && t - lastAt[key] < gap) return; lastAt[key] = t;
-  const s = AC.createBufferSource(), g = AC.createGain();
-  s.buffer = BUF[name]; s.playbackRate.value = rate * rnd(pr); g.gain.value = Math.max(0, vol * rnd(vr));
-  if (lp) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.5; s.connect(f).connect(g); } else s.connect(g);
-  g.connect(master);
-  const list = VOICES[key] || (VOICES[key] = []);
-  if (list.length >= 4) { const o = list.shift(); o.g.gain.setTargetAtTime(0, t, 0.01); try { o.s.stop(t + 0.06); } catch (e) { } }   // 同じ音は4つまで。古いものから止める
-  const v = { s, g }; list.push(v); s.onended = () => { const k = list.indexOf(v); if (k >= 0) list.splice(k, 1); };
-  s.start(t + at);
+let AC = null, master = null, voices = 0; const lastAt = {};
+function audio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.06 });
+    const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(AC.destination);
+    master = AC.createGain(); master.gain.value = sound ? 0.8 : 0; master.connect(comp);
+  } catch (e) { AC = null; }
 }
+let noiseBuf = null;
+function noise() { if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.5, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return noiseBuf; }
+function play(name, fn, gap = 0.03) {
+  if (!AC || !sound || voices > 14) return;
+  const t = AC.currentTime; if (lastAt[name] && t - lastAt[name] < gap) return; lastAt[name] = t;
+  voices++; setTimeout(() => voices--, 400); try { fn(t); } catch (e) { }
+}
+function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
+function tone(t, f, type, peak, dec, f2) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dec); env(g, t, 0.002, peak, dec); o.connect(g).connect(master); o.start(t); o.stop(t + dec + 0.05); }
+function nz(t, f, q, peak, dec, type = 'bandpass') { const s = AC.createBufferSource(), bq = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noise(); bq.type = type; bq.frequency.value = f; bq.Q.value = q; env(g, t, 0.001, peak, dec); s.connect(bq).connect(g).connect(master); s.start(t, Math.random() * 0.3); s.stop(t + dec + 0.05); }
 const SFX = {
-  // 球どうし：強く当たるほど大きく、少し高く
-  clack: v => { const a = clamp(v / 1100, 0.08, 1); snd('clack', { vol: 0.25 + 0.75 * a, rate: 0.92 + 0.16 * a, pr: 0.08, gap: 0.025 }); },
-  rail: v => { const a = clamp(v / 1200, 0.05, 0.8); snd('rail', { vol: 0.2 + 0.8 * a, rate: 0.9 + 0.15 * a, gap: 0.04 }); },
-  cue: p => snd('cue', { vol: 0.45 + p * 0.55, rate: 1.08 - p * 0.12 }),
-  pocket: () => snd('pocket', { vol: 0.9, gap: 0.05 }),
-  mine: () => snd('mine', { vol: 0.5, pr: 0.01, gap: 0.05 }),
-  // 白球が落ちた：ポケットの音を低く＋1オクターブ下の合図（やわらかく）
-  scratch: () => { snd('pocket', { vol: 0.8, rate: 0.8, key: 'scr' }); snd('beep', { vol: 0.3, rate: 0.5, pr: 0, at: 0.08, lp: 1800, key: 'scrB' }); },
-  ready: () => snd('beep', { vol: 0.14, rate: 1.5, pr: 0, gap: 0.1, lp: 2400, key: 'ready' }),
-  // 秒読みは低く、ブレイクは5度上（ドとソ。濁らない組み合わせ）
-  beep: hi => snd('beep', { vol: hi ? 0.5 : 0.35, rate: hi ? 1.5 : 1, pr: 0, vr: 0, lp: 3000, key: 'beep' + hi }),
-  win: () => snd('win', { vol: 0.8, pr: 0, vr: 0, at: 0.12 }),
-  lose: () => snd('lose', { vol: 0.6, pr: 0, vr: 0, at: 0.12 }),
-  ot: () => { snd('beep', { vol: 0.4, rate: 1.5, pr: 0, lp: 3000, key: 'ot1' }); snd('beep', { vol: 0.4, rate: 1.5, pr: 0, lp: 3000, at: 0.15, key: 'ot2' }); },
-  charged: () => snd('charged', { vol: 0.45, pr: 0.01, gap: 0.1 }),
-  // スマッシュ：突く音＋重い音を重ねる
-  smash: () => { snd('cue', { vol: 1, rate: 0.9, key: 'smash' }); snd('thud', { vol: 0.8, rate: 0.9, key: 'smashT' }); },
-  // 連続IN：数が増えるほど音階で1つずつ高く（ダブル＝レ、トリプル＝ミ…）
-  combo: n => snd('mine', { vol: 0.6, rate: SCALE[clamp(n - 1, 0, SCALE.length - 1)], pr: 0, gap: 0.05, key: 'combo' }),
-  // 白球アタック：重い音＋しびれる音（高い音を削って、刺さらないように）
-  stun: () => { snd('thud', { vol: 0.9, rate: 0.8, gap: 0.1, key: 'stunT' }); snd('zap', { vol: 0.45, gap: 0.1, at: 0.04, lp: 3500, key: 'stun' }); },
-  slow: () => snd('slow', { vol: 0.6, rate: 0.7, pr: 0.02, gap: 1 }),
+  clack: v => play('clack', t => { const a = clamp(v / 1100, 0.08, 1); tone(t, 2600 + Math.random() * 500, 'sine', 0.5 * a, 0.05); nz(t, 3800, 2.5, 0.45 * a, 0.035); }, 0.025),
+  rail: v => play('rail', t => { const a = clamp(v / 1200, 0.05, 0.6); nz(t, 420, 1.2, a, 0.08, 'lowpass'); tone(t, 140, 'sine', a * 0.6, 0.08); }, 0.04),
+  cue: p => play('cue', t => { tone(t, 900 - p * 300, 'triangle', 0.35 + p * 0.3, 0.05); nz(t, 1800, 1.5, 0.25 + p * 0.3, 0.04); }),
+  pocket: () => play('pocket', t => { tone(t, 180, 'sine', 0.6, 0.18, 90); nz(t, 900, 3, 0.25, 0.12); nz(t + 0.07, 1300, 4, 0.15, 0.1); tone(t + 0.02, 880, 'triangle', 0.18, 0.12); tone(t + 0.09, 1320, 'triangle', 0.18, 0.16); }, 0.05),
+  mine: () => play('mine', t => { [784, 988, 1319].forEach((f, i) => tone(t + i * 0.05, f, 'triangle', 0.22, 0.14)); }, 0.05),
+  scratch: () => play('scr', t => { tone(t, 420, 'square', 0.12, 0.22, 160); }),
+  ready: () => play('ready', t => tone(t, 1400, 'sine', 0.1, 0.06), 0.1),
+  beep: hi => play('beep' + hi, t => tone(t, hi ? 1320 : 660, 'square', 0.12, hi ? 0.3 : 0.12)),
+  win: () => play('win', t => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.08, f, 'triangle', 0.25, 0.3)); nz(t + 0.3, 6000, 0.5, 0.12, 0.6, 'highpass'); }),
+  lose: () => play('lose', t => { [523, 440, 349].forEach((f, i) => tone(t + i * 0.14, f, 'triangle', 0.22, 0.3)); }),
+  ot: () => play('ot', t => { tone(t, 880, 'square', 0.12, 0.12); tone(t + 0.15, 880, 'square', 0.12, 0.12); }),
+  charged: () => play('chg', t => { tone(t, 600, 'sawtooth', 0.12, 0.18, 1800); tone(t + 0.1, 1760, 'triangle', 0.2, 0.2); }, 0.1),
+  smash: () => play('smash', t => { tone(t, 220, 'sine', 0.7, 0.25, 60); nz(t, 2500, 0.8, 0.6, 0.12); nz(t, 500, 1, 0.5, 0.2, 'lowpass'); }, 0.05),
+  combo: n => play('combo', t => { const b = 660 * Math.pow(1.1225, Math.min(n, 8) * 2); [1, 1.26, 1.5, 2].forEach((m, i) => tone(t + i * 0.045, b * m, 'triangle', 0.22, 0.18)); }, 0.05),
+  stun: () => play('stun', t => { tone(t, 110, 'sine', 0.8, 0.3, 45); nz(t, 300, 0.7, 0.7, 0.25, 'lowpass'); [1500, 1900, 1700].forEach((f, i) => tone(t + 0.12 + i * 0.07, f, 'sine', 0.1, 0.1)); }, 0.1),
+  slow: () => play('slow', t => { nz(t, 1200, 0.6, 0.25, 0.6, 'lowpass'); tone(t, 300, 'sine', 0.25, 0.6, 120); }, 1),
 };
 /*SND-END*/
 function setSound(on) {
-  sound = on; store.set('snd', on); if (master) master.gain.value = on ? 1 : 0;
+  sound = on; store.set('snd', on); if (master) master.gain.value = on ? 0.8 : 0;
   $('bSound').innerHTML = on
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
@@ -554,8 +547,7 @@ function release(e, cancel) {
   if (!IN.on || e.pointerId !== IN.id) return;
   IN.on = false; const pi = pullInfo(), ch = IN.charged; IN.hold = 0; IN.charged = false;
   if (cancel || !pi || !G || paused) return;
-  const ok = shoot(G, 0, pi.dx, pi.dy, pi.pow, ch && pi.pow >= 0.98);
-  if (!ok && G.buf[0]) FX.bufHint = 0.6;
+  shoot(G, 0, pi.dx, pi.dy, pi.pow, ch && pi.pow >= 0.98);
 }
 cv.addEventListener('pointerup', e => release(e, false));
 cv.addEventListener('pointercancel', e => release(e, true));
@@ -603,12 +595,16 @@ function drawBall(x, y, b, scale = 1, alpha = 1) {
   g.globalAlpha = alpha;
   g.beginPath(); g.ellipse(X + r * 0.25, Y + r * 0.35, r, r * 0.9, 0, 0, 7); g.fillStyle = 'rgba(0,0,0,.28)'; g.fill();
   let c1, c2;
-  if (b.kind === 'cue') { c1 = '#ffffff'; c2 = '#c9c2ae'; } else if (b.team === 0) { c1 = '#6fb0ff'; c2 = COL.youD; } else { c1 = '#ff8b7f'; c2 = COL.cpuD; }
+  if (b.kind === 'cue') { c1 = '#ffffff'; c2 = '#d8d3c4'; } else if (b.team === 0) { c1 = '#5aa2ff'; c2 = '#0f3f9e'; } else { c1 = '#ff7a6c'; c2 = '#9c160d'; }
   const gr = g.createRadialGradient(X - r * 0.35, Y - r * 0.4, r * 0.1, X, Y, r * 1.05); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
   g.beginPath(); g.arc(X, Y, r, 0, 7); g.fillStyle = gr; g.fill();
-  if (b.kind === 'cue') { g.lineWidth = Math.max(2, 2.6 * S); g.strokeStyle = b.team === 0 ? COL.you : COL.cpu; g.beginPath(); g.arc(X, Y, r - g.lineWidth / 2, 0, 7); g.stroke(); }
-  else { g.beginPath(); g.arc(X, Y, r * 0.36, 0, 7); g.fillStyle = 'rgba(255,255,255,.92)'; g.fill(); }
-  g.beginPath(); g.arc(X - r * 0.35, Y - r * 0.4, r * 0.28, 0, 7); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill();
+  // 手玉：白い球に、チームの色の太い輪と中心の点（色球と見分けやすく）。色球：色一色（白を使わない）
+  if (b.kind === 'cue') {
+    const tc = b.team === 0 ? COL.you : COL.cpu;
+    g.lineWidth = Math.max(2.5, r * 0.26); g.strokeStyle = tc; g.beginPath(); g.arc(X, Y, r - g.lineWidth / 2, 0, 7); g.stroke();
+    g.beginPath(); g.arc(X, Y, r * 0.3, 0, 7); g.fillStyle = tc; g.fill();
+  } else { g.lineWidth = Math.max(1, r * 0.08); g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(X, Y, r - g.lineWidth / 2, 0, 7); g.stroke(); }
+  g.beginPath(); g.arc(X - r * 0.35, Y - r * 0.4, r * (b.kind === 'cue' ? 0.2 : 0.24), 0, 7); g.fillStyle = b.kind === 'cue' ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.45)'; g.fill();
   g.globalAlpha = 1;
 }
 function drawStick(team, ang, pull, thrust, glow = 0) {
@@ -651,7 +647,7 @@ function drawCueState() {
     if (G.cd[0] > 0) {
       const f = 1 - G.cd[0] / G.cdMax[0];
       g.lineWidth = 4 * S; g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(X, Y, r, 0, 7); g.stroke();
-      g.strokeStyle = G.buf[0] ? '#ffd23f' : '#cfe3ff'; g.beginPath(); g.arc(X, Y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.stroke();
+      g.strokeStyle = '#cfe3ff'; g.beginPath(); g.arc(X, Y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.stroke();
     } else if (FX.readyPop > 0) {
       g.lineWidth = 3 * S; g.strokeStyle = `rgba(255,255,255,${FX.readyPop * 2})`; g.beginPath(); g.arc(X, Y, r + (0.5 - FX.readyPop) * 20 * S, 0, 7); g.stroke();
     }
@@ -746,7 +742,6 @@ function render(dt) {
   // 秒読み・大きな字
   if (G.phase === 'count') { const n = Math.ceil(G.count / (P.countT / 3)); txt(String(n), W / 2, ty(P.TH / 2), 110 * S + 30, '#fff'); }
   if (FX.big) { const b = FX.big; b.t += dt; const k = b.t / b.life; if (k >= 1) FX.big = null; else { const sc = k < 0.12 ? k / 0.12 : 1; txt(b.s, W / 2, ty(P.TH / 2), (b.size * S + 16) * (0.6 + 0.4 * sc), b.c, k > 0.75 ? (1 - k) / 0.25 : 1); } }
-  if (FX.bufHint > 0) { FX.bufHint -= dt; const c = G.cue[0]; if (c.alive) txt('予約', tx(c.x), ty(c.y) - 34 * S, 15 * S + 6, '#ffd23f', clamp(FX.bufHint * 3, 0, 1)); }
   if (IN.charged && IN.on) { const c = G.cue[0]; if (c.alive) txt('スマッシュ！', tx(c.x), ty(c.y) - 40 * S, 17 * S + 6, '#ffd23f', 0.6 + 0.4 * Math.sin(performance.now() / 60)); }
   if (G.stun[0] > 0) { const c = G.cue[0]; if (c.alive) txt('しびれ中…', tx(c.x), ty(c.y) + 40 * S, 14 * S + 6, '#ffe14d', 0.95); }
   drawTips(dt, pi, tx, ty, S);
@@ -825,6 +820,13 @@ function handleEvents() {
         if (e.team === 0) FX.flash = 0.12;
         updDots(e.team, true); break;
       }
+      case 'cueko': {
+        const c = e.team === 0 ? COL.you : COL.cpu;
+        FX.texts.push({ s: e.team === 0 ? '手玉を落とした！ +1' : 'CPUに +1', x: clamp(e.x, 110, P.TW - 110), y: clamp(e.y + (e.y < P.TH / 2 ? 90 : -90), 90, P.TH - 90), size: e.team === 0 ? 30 : 24, c, t: 0, life: 1.2 });
+        FX.rings.push({ x: e.x, y: e.y, r0: 10, r1: 90, c, t: 0, life: 0.5 });
+        if (e.team === 0 && G.winner < 0) SFX.mine();
+        updDots(e.team, true); break;
+      }
       case 'ready': if (e.team === 0) { FX.readyPop = 0.25; SFX.ready(); } break;
       case 'back': FX.rings.push({ x: e.x, y: e.y, r0: 30, r1: 12, c: '#fff', t: 0, life: 0.3 }); break;
       case 'go': FX.big = { s: 'ブレイク！', size: 64, c: '#ffd23f', t: 0, life: 0.8 }; SFX.beep(true); FX.shake = 4; break;
@@ -859,12 +861,12 @@ function newMatch() {
 }
 let overT = 0;
 function onOver(team) {
-  const win = team === 0;
+  const win = team === 0, prevBest = best;
   if (win) { streak++; if (streak > best) { best = streak; store.set('best', best); store.set('best_at', Date.now()); } SFX.win(); FX.big = { s: '勝ち！', size: 80, c: '#ffd23f', t: 0, life: 1 }; confetti(); }
   else { SFX.lose(); FX.big = { s: 'CPUの勝ち', size: 54, c: '#ff8b7f', t: 0, life: 1 }; }
   overT = 1.1; IN.on = false;
   const lost = win ? 0 : streak; if (!win) streak = 0;
-  lastResult = { win, streak: win ? streak : 0, lost, time: G.t, score: G.score.slice() };
+  lastResult = { win, streak: win ? streak : 0, lost, time: G.t, score: G.score.slice(), newBest: win && streak > prevBest };
   playLog(win ? 'win' : 'lose');
 }
 let lastResult = null;
@@ -897,7 +899,11 @@ function finalBall() {
     const sp = Math.hypot(b.vx, b.vy); if (sp < 40) continue;
     for (const p of G.pk) {
       const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy);
-      if (d < P.slowNear && (b.vx * dx + b.vy * dy) / (sp * d) > P.slowDot && d / sp < P.slowEta && segClear(G, b.x, b.y, p.x, p.y, [b])) return p;
+      if (d > P.slowNear) continue;
+      const along = (b.vx * dx + b.vy * dy) / sp, side = Math.abs(b.vx * dy - b.vy * dx) / sp;   // 進む向きに沿った距離と、横のずれ
+      if (along <= 0 || side > p.r * P.slowAim) continue;                                        // ポケットの中心から外れる向き
+      if (sp * sp / (2 * P.fric) * (1 - P.drag * 0.3) < along - p.r * 0.5) continue;             // 転がりの抵抗で手前で止まる
+      if (along / sp < P.slowEta && segClear(G, b.x, b.y, p.x, p.y, [b])) return p;
     }
   }
   return null;
@@ -960,14 +966,14 @@ function devId() {   // 端末番号（1人1件のため。ランダムな数字
   return d;
 }
 function rkBtn(done) { $('rkGo').disabled = done; $('rkGo').textContent = done ? '登録ずみ' : '登録'; }
-// 結果の画面の登録欄：最高連勝が1以上なら出す（もう登録した最高記録なら「登録ずみ」）
+// 結果の画面の登録欄：自己ベストを更新した試合だけ出す（ランキングの自分の古い記録は、新しい記録に置きかわる）
 function rkOverUI() {
-  const on = ONLINE && best >= 1;
+  const on = ONLINE && !!lastResult && lastResult.newBest && best >= 1;
   $('rkBox').classList.toggle('on', on);
   if (!on) return;
   const done = store.get('rk_sent', 0) === best;
   $('rkName').value = store.get('rk_name', ''); rkBtn(done);
-  $('rkMsg').innerHTML = done ? '最高 <b></b> は ランキングに登録ずみ' : '最高 <b></b> を ランキングに登録';
+  $('rkMsg').innerHTML = done ? '自己ベスト <b></b> は ランキングに登録ずみ' : '自己ベスト更新！ <b></b> を ランキングに登録';
   $('rkMsg').querySelector('b').textContent = best + '連勝';
 }
 async function rkSubmit() {
