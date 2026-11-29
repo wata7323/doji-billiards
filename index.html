@@ -66,6 +66,7 @@ button{font-family:inherit;cursor:pointer}
 #rTitle{font-size:clamp(30px,5vh,40px);margin:0}
 #rTitle.win{color:#e8a400}#rTitle.lose{color:#5a6585}
 #rName{font-size:20px;font-weight:800;margin:6px 0 2px}
+#rWhy{font-size:12.5px;color:#8a93a8;margin:0 0 4px}
 #rNum{font-size:15px;color:#4a5370}
 #rBest{font-size:13px;color:#8a93a8}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(20,26,40,.92);color:#fff;padding:9px 14px;border-radius:10px;
@@ -142,7 +143,7 @@ button{font-family:inherit;cursor:pointer}
   <p><b>手玉落とし</b>：自分の白球を相手の白球に当てて、相手の白球をポケットに落とすと、自分に1点入ります。</p>
   <p>CPUはキューを構えてから突きます。CPUが狙っている球を先に弾き飛ばすと邪魔できます。連勝するとCPUが強くなります。</p>
   </details>
-  <div class="ver">同時ビリヤード｜ver. 0.4.3</div>
+  <div class="ver">同時ビリヤード｜ver. 0.5.0</div>
 </div></div>
 
 <div class="ov" id="pause"><div class="card">
@@ -154,6 +155,7 @@ button{font-family:inherit;cursor:pointer}
 <div class="ov" id="result"><div class="card">
   <p id="rTitle">勝ち！</p>
   <p id="rName"></p>
+  <p id="rWhy"></p>
   <p id="rNum"></p>
   <p id="rBest"></p>
   <button class="big" id="bRetry">もう一回</button>
@@ -222,7 +224,7 @@ function newGame(seed, lvl) {
     balls: [], cue: [], score: [0, 0], cd: [0, 0], cdMax: [1, 1], scr: [0, 0], buf: [null, null], ev: [], pk: makePockets(),
     stun: [0, 0], stunMax: [1, 1], smash: [0, 0], combo: [0, 0], lastIn: [-9, -9],
     stop: 0, lastStop: -9, ai: { aiming: false, think: 0, thinkMax: 1, plan: null, atk: false, smash: false },
-    stats: { shots: [0, 0], scratch: [0, 0], pockets: 0, smash: [0, 0], stun: [0, 0], combo: [0, 0], ko: [0, 0] } };
+    stats: { shots: [0, 0], scratch: [0, 0], pockets: 0, smash: [0, 0], stun: [0, 0], combo: [0, 0], ko: [0, 0], maxCombo: [0, 0], behind: [0, 0] } };
   const R = P.R, cx = P.TW / 2, cy = P.TH / 2, dx = R * 1.02, dy = R * 2 * 0.866 * 1.02;
   // 点対称（色を入れ替えて180度回すと同じ）に並べ、どちらにも有利にしない
   const rack = [[-3 * dx, 0, 0], [3 * dx, 0, 1], [-dx, 0, 1], [dx, 0, 0], [-dx, -dy, 0], [dx, -dy, 1], [dx, dy, 1], [-dx, dy, 0], [0, -2 * dy, 0], [0, 2 * dy, 1]];
@@ -246,19 +248,21 @@ function shoot(G, team, dx, dy, pow, smash = false) {
   G.ev.push({ k: 'shot', team, pow, smash, x: c.x, y: c.y, dx, dy });
   return true;
 }
+// 一番負けていた点差を覚える（逆転の判定に使う）
+function leadNote(G) { for (const t of [0, 1]) G.stats.behind[t] = Math.max(G.stats.behind[t], G.score[1 - t] - G.score[t]); }
 function finish(G, team) { if (G.phase !== 'play') return; G.phase = 'over'; G.winner = team; G.ev.push({ k: 'over', team }); }
 function onPocket(G, b, p) {
   b.alive = false; b.vx = b.vy = 0;
   const tm = b.team, play = G.phase === 'play';
   let n = 0;
-  if (play && b.kind === 'obj') { G.combo[tm] = G.t - G.lastIn[tm] <= P.comboT ? G.combo[tm] + 1 : 1; G.lastIn[tm] = G.t; n = G.combo[tm]; }
+  if (play && b.kind === 'obj') { G.combo[tm] = G.t - G.lastIn[tm] <= P.comboT ? G.combo[tm] + 1 : 1; G.lastIn[tm] = G.t; n = G.combo[tm]; G.stats.maxCombo[tm] = Math.max(G.stats.maxCombo[tm], n); }
   G.ev.push({ k: 'pocket', kind: b.kind, team: tm, x: b.x, y: b.y, px: p.x, py: p.y, combo: n });
   if (!play) return;
   if (G.t - G.lastStop > P.stopGap) { G.stop = Math.max(G.stop, P.stopPocket); G.lastStop = G.t; }
   if (b.kind === 'cue') { G.scr[tm] = P.scratchT; G.cd[tm] = 0; G.stun[tm] = 0; G.buf[tm] = null; G.stats.scratch[tm]++; cueKO(G, b, p); return; }   // 手玉が落ちたら予約も消す
   // 連続IN：待ち時間を0に戻す（しびれは消えない）
   if (n >= 2) { G.cd[tm] = 0; G.stats.combo[tm]++; G.ev.push({ k: 'combo', team: tm, n, x: p.x, y: p.y }); }
-  G.score[tm]++; G.stats.pockets++;
+  G.score[tm]++; G.stats.pockets++; leadNote(G);
   if (G.ot) return finish(G, b.team);
   if (G.score[b.team] >= P.need) finish(G, b.team);
 }
@@ -266,7 +270,7 @@ function onPocket(G, b, p) {
 function cueKO(G, b, p) {
   const by = b.by; b.by = -1;
   if (by !== 1 - b.team || G.phase !== 'play') return;
-  G.score[by]++; G.stats.ko[by]++; G.stats.pockets++;
+  G.score[by]++; G.stats.ko[by]++; G.stats.pockets++; leadNote(G);
   G.ev.push({ k: 'cueko', team: by, x: p.x, y: p.y });
   if (G.ot) return finish(G, by);
   if (G.score[by] >= P.need) finish(G, by);
@@ -449,7 +453,7 @@ function predict(G, team, dx, dy) {
 
 // ================= 表示・入力・音 =================
 const $ = id => document.getElementById(id);
-const VERSION = '0.4.3';
+const VERSION = '0.5.0';
 const cv = $('cv'), cx = cv.getContext('2d');
 const RAIL = 30;
 let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
@@ -865,20 +869,85 @@ function onOver(team) {
   else { SFX.lose(); FX.big = { s: 'CPUの勝ち', size: 54, c: '#ff8b7f', t: 0, life: 1 }; }
   overT = 1.1; IN.on = false;
   const lost = win ? 0 : streak; if (!win) streak = 0;
-  lastResult = { win, streak: win ? streak : 0, lost, time: G.t, score: G.score.slice(), newBest: win && streak > prevBest };
+  lastResult = { win, streak: win ? streak : 0, lost, time: G.t, score: G.score.slice(), newBest: win && streak > prevBest, ot: G.ot, lvl: G.lvl,
+    st: JSON.parse(JSON.stringify(G.stats)), balls: G.balls.filter(b => b.alive).map(b => ({ x: b.x, y: b.y, kind: b.kind, team: b.team })) };
+  lastResult.title = titleFor(lastResult);
   playLog(win ? 'win' : 'lose');
 }
 let lastResult = null;
 function confetti() { for (let i = 0; i < 60; i++) { const x = Math.random() * P.TW, c = ['#ffd23f', '#2f86ff', '#ff4b3e', '#3ddc84', '#fff'][i % 5]; FX.parts.push({ x, y: -10, vx: (Math.random() - 0.5) * 120, vy: 250 + Math.random() * 350, t: 0, life: 1.6 + Math.random(), c }); } }
-function titleOf(n) {
-  const T = [[20, '伝説の早撃ち'], [12, '同時打ちの鬼'], [8, 'ビリヤード場の主'], [5, '早撃ち名人'], [3, '玉突き三段'], [2, '玉突き二段'], [1, '玉突き初段']];
-  for (const [k, s] of T) if (n >= k) return s; return '見習い';
+// ---------- 二つ名（試合の記録から、条件に合うものの中で一番格の高い w を選ぶ） ----------
+// 記録：連勝数・勝ち方（5個／判定／延長）・秒・連続INの最大・しびれさせた回数・手玉落とし・妨害（しびれ＋手玉落とし）・
+//       スマッシュ・突いた回数・白球を落とした回数・一番負けていた点差・CPU にしびれさせられた回数・CPU の Lv
+const TITLES = [
+  // 連勝（勝ったときだけ）
+  { w: 100, win: 1, ok: r => r.streak >= 30, name: '生ける伝説', why: r => `${r.streak}連勝` },
+  { w: 97, win: 1, ok: r => r.streak >= 20, name: '伝説の早撃ち', why: r => `${r.streak}連勝` },
+  { w: 94, win: 1, ok: r => r.streak >= 15, name: '同時打ちの鬼', why: r => `${r.streak}連勝` },
+  { w: 91, win: 1, ok: r => r.streak >= 10, name: 'ビリヤード場の主', why: r => `${r.streak}連勝` },
+  { w: 76, win: 1, ok: r => r.streak >= 7, name: '早撃ち名人', why: r => `${r.streak}連勝` },
+  { w: 58, win: 1, ok: r => r.streak >= 5, name: '玉突き五段', why: r => `${r.streak}連勝` },
+  { w: 44, win: 1, ok: r => r.streak >= 3, name: '玉突き三段', why: r => `${r.streak}連勝` },
+  // 速さ・内容
+  { w: 93, win: 1, ok: r => !r.ot && r.score[0] >= P.need && r.score[1] === 0 && r.time < 20, name: '瞬殺の名手', why: r => `${r.time.toFixed(1)}秒で完封` },
+  { w: 88, win: 1, ok: r => !r.ot && r.score[0] >= P.need && r.time < 18, name: '電光石火', why: r => `${r.time.toFixed(1)}秒で5個` },
+  { w: 74, win: 1, ok: r => !r.ot && r.score[0] >= P.need && r.time < 28, name: '早撃ち', why: r => `${r.time.toFixed(1)}秒で5個` },
+  { w: 90, win: 1, ok: r => r.st.maxCombo[0] >= 4, name: '連鎖の魔術師', why: r => `${r.st.maxCombo[0]}個連続IN` },
+  { w: 72, win: 0, ok: r => r.st.maxCombo[0] >= 3, name: 'トリプルの狙撃手', why: r => `${r.st.maxCombo[0]}個連続IN` },
+  { w: 89, win: 1, ok: r => r.st.behind[0] >= 3, name: '大逆転の主', why: r => `${r.st.behind[0]}点差から逆転` },
+  { w: 66, win: 1, ok: r => r.st.behind[0] >= 2, name: '逆転の勝負師', why: r => `${r.st.behind[0]}点差から逆転` },
+  { w: 80, win: 1, ok: r => !r.ot && r.score[0] >= P.need && r.score[1] === 0, name: '完封の名手', why: r => `${r.score[0]} − 0 で完封` },
+  { w: 82, win: 1, ok: r => !r.ot && r.score[0] >= P.need && r.st.shots[0] <= 7, name: '一撃必殺', why: r => `${r.st.shots[0]}回突いて勝ち` },
+  { w: 54, win: 1, ok: r => !r.ot && r.score[0] >= P.need && r.st.shots[0] <= 11, name: '省エネ名人', why: r => `${r.st.shots[0]}回突いて勝ち` },
+  // 妨害（白球アタック・手玉落とし）
+  { w: 87, win: 0, ok: r => r.st.ko[0] >= 2, name: '手玉ハンター', why: r => `手玉落とし ${r.st.ko[0]}回` },
+  { w: 85, win: 0, ok: r => r.st.stun[0] + r.st.ko[0] >= 5, name: '妨害の鬼', why: r => `妨害 ${r.st.stun[0] + r.st.ko[0]}回` },
+  { w: 70, win: 0, ok: r => r.st.stun[0] >= 3, name: 'しびれ職人', why: r => `白球アタック ${r.st.stun[0]}回` },
+  { w: 62, win: 0, ok: r => r.st.ko[0] >= 1, name: '手玉落とし', why: r => `手玉落とし ${r.st.ko[0]}回` },
+  { w: 50, win: 0, ok: r => r.st.stun[0] + r.st.ko[0] >= 3, name: '邪魔者', why: r => `妨害 ${r.st.stun[0] + r.st.ko[0]}回` },
+  // スマッシュ・手数
+  { w: 64, win: 0, ok: r => r.st.smash[0] >= 6, name: 'スマッシュ狂', why: r => `スマッシュ ${r.st.smash[0]}回` },
+  { w: 40, win: 0, ok: r => r.st.smash[0] >= 3, name: '剛腕', why: r => `スマッシュ ${r.st.smash[0]}回` },
+  { w: 46, win: 0, ok: r => r.st.shots[0] >= 45, name: '連打の嵐', why: r => `${r.st.shots[0]}回突いた` },
+  // 勝ち方
+  { w: 60, win: 1, ok: r => r.ot, name: '延長の勝負師', why: () => '延長で勝ち' },
+  { w: 36, win: 1, ok: r => r.score[0] < P.need && !r.ot, name: '判定の達人', why: r => `判定勝ち ${r.score[0]} − ${r.score[1]}` },
+  { w: 34, win: 1, ok: r => r.st.scratch[0] === 0 && r.st.shots[0] >= 10, name: 'ノーミス', why: () => '白球を一度も落とさず' },
+  { w: 42, win: 1, ok: r => r.st.stun[1] >= 3, name: '不屈', why: r => `${r.st.stun[1]}回しびれても勝ち` },
+  { w: 30, win: 1, ok: r => r.lvl >= 9, name: '強者狩り', why: r => `CPU Lv.${r.lvl + 1} に勝ち` },
+  { w: 24, win: 1, ok: () => true, name: '玉突き初段', why: r => r.streak >= 2 ? `${r.streak}連勝` : '勝利' },
+  // 負けたとき
+  { w: 38, win: -1, ok: r => r.lost >= 3, name: '散り際の勇者', why: r => `${r.lost}連勝でストップ` },
+  { w: 33, win: -1, ok: r => r.score[0] === P.need - 1, name: 'あと一歩', why: r => r.ot ? '延長までもつれた' : 'あと1個で勝ち' },
+  { w: 28, win: -1, ok: r => r.ot, name: '延長で散る', why: () => '延長で負け' },
+  { w: 22, win: -1, ok: r => r.st.scratch[0] >= 3, name: '白球に愛されし者', why: r => `白球を${r.st.scratch[0]}回落とした` },
+  { w: 20, win: -1, ok: r => r.st.shots[0] <= 4, name: '様子見', why: r => `${r.st.shots[0]}回しか突かなかった` },
+  { w: 12, win: -1, ok: () => true, name: '修行中', why: r => r.score[0] > 0 ? `${r.score[0]}個落とした` : '次こそ1個目を' },
+];
+function titleFor(r) {
+  let best = null;
+  for (const t of TITLES) {
+    if ((t.win === 1 && !r.win) || (t.win === -1 && r.win)) continue;
+    let ok = false; try { ok = t.ok(r); } catch (e) { }
+    if (ok && (!best || t.w > best.w)) best = t;
+  }
+  return { name: best.name, why: best.why(r), w: best.w };
+}
+// 勝ち方の文（延長／5個落とした／時間切れの判定）。5個落としたときだけ「〇秒で5個」
+function howWon(r) {
+  const sc = `${r.score[0]} − ${r.score[1]}`;
+  if (!r.win) return `あなた ${sc} CPU`;
+  const head = `${r.streak}連勝！ `;
+  if (r.ot) return head + `延長で勝ち ${sc}`;
+  if (r.score[0] >= P.need) return head + `${r.time.toFixed(1)}秒で5個`;
+  return head + `判定勝ち ${sc}`;
 }
 function showResult() {
   const r = lastResult, rt = $('rTitle');
   rt.textContent = r.win ? '勝ち！' : 'CPUの勝ち'; rt.className = r.win ? 'win' : 'lose';
-  $('rName').textContent = r.win ? '「' + titleOf(r.streak) + '」' : (r.lost > 0 ? r.lost + '連勝でストップ' : 'もう一回！');
-  $('rNum').textContent = r.win ? `${r.streak}連勝！ ${r.time.toFixed(1)}秒で5個` : `あなた ${r.score[0]} − ${r.score[1]} CPU`;
+  $('rName').textContent = '「' + r.title.name + '」';
+  $('rWhy').textContent = r.title.why;
+  $('rNum').textContent = howWon(r);
   $('rBest').textContent = '最高 ' + best + '連勝';
   $('bSave').disabled = true; cardBlob = null; makeCard(r);
   rkOverUI();
@@ -1021,21 +1090,88 @@ let cardBlob = null;
 const SITE = 'https://doji-billiards.watasuru.com/';
 function shareLink() { return SITE; }
 function shareText() {
-  return (best > 0 ? `同時ビリヤードで最高${best}連勝した` : '同時ビリヤードでCPUに挑んだ') + '\n\n#同時ビリヤード';
+  const t = lastResult && lastResult.title ? `二つ名「${lastResult.title.name}」\n` : '';
+  return (best > 0 ? `同時ビリヤードで最高${best}連勝した` : '同時ビリヤードでCPUに挑んだ') + '\n' + t + '\n#同時ビリヤード';
 }
+// 共有画像（1200×630）：左に二つ名と記録、右に試合が終わった瞬間の台。左下は X がドメイン名を重ねるので何も置かない
 function makeCard(r) {
-  const c = document.createElement('canvas'); c.width = 1200; c.height = 630; const g = c.getContext('2d');
-  const bg = g.createRadialGradient(600, 315, 50, 600, 315, 700); bg.addColorStop(0, '#1fa463'); bg.addColorStop(1, '#0b5530'); g.fillStyle = bg; g.fillRect(0, 0, 1200, 630);
-  g.strokeStyle = '#6b3518'; g.lineWidth = 40; g.strokeRect(20, 20, 1160, 590);
-  const ball = (x, y, rad, c1, c2) => { const gr = g.createRadialGradient(x - rad * .35, y - rad * .4, rad * .1, x, y, rad); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.beginPath(); g.arc(x, y, rad, 0, 7); g.fillStyle = gr; g.fill(); };
-  ball(1010, 170, 70, '#6fb0ff', COL.youD); ball(1080, 300, 55, '#ff8b7f', COL.cpuD); ball(960, 330, 48, '#ffffff', '#c9c2ae');
-  g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  const ff = getComputedStyle(document.body).fontFamily;
-  g.font = `800 52px ${ff}`; g.fillText('同時ビリヤード', 90, 140);
-  g.font = `900 92px ${ff}`; g.fillStyle = '#ffd23f'; g.fillText(r.win ? `「${titleOf(r.streak)}」` : `最高${best}連勝`, 70, 290);
-  g.font = `800 64px ${ff}`; g.fillStyle = '#fff'; g.fillText(r.win ? `${r.streak}連勝！` : `${r.score[0]} − ${r.score[1]}`, 90, 400);
-  g.font = `700 34px ${ff}`; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText('手番なしでCPUと同時に撃てるビリヤード', 90, 470);
+  const W2 = 1200, H2 = 630, c = document.createElement('canvas'); c.width = W2; c.height = H2; const g = c.getContext('2d');
+  const ff = fontFam, gold = '#ffd23f';
+  // 背景：夜のビリヤード場（紺のグラデーション＋ランプの光＋斜めの帯）
+  const bg = g.createLinearGradient(0, 0, W2, H2); bg.addColorStop(0, '#0b1220'); bg.addColorStop(1, '#18233a'); g.fillStyle = bg; g.fillRect(0, 0, W2, H2);
+  const lamp = g.createRadialGradient(930, 300, 30, 930, 300, 520); lamp.addColorStop(0, 'rgba(255,236,190,.22)'); lamp.addColorStop(1, 'rgba(255,236,190,0)'); g.fillStyle = lamp; g.fillRect(0, 0, W2, H2);
+  g.save(); g.globalAlpha = 0.9;
+  const band = (x, w, col) => { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w - 260, H2); g.lineTo(x - 260, H2); g.closePath(); g.fillStyle = col; g.fill(); };
+  band(700, 26, 'rgba(47,134,255,.55)'); band(738, 10, 'rgba(255,75,62,.6)');
+  g.restore();
+
+  // 右：試合が終わった瞬間の台（少し傾けて置く）
+  const ts = 0.5, TWs = P.TW * ts, THs = P.TH * ts, rail = 18;
+  g.save(); g.translate(945, 318); g.rotate(-0.12);
+  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 40; g.shadowOffsetY = 18;
+  const wood = g.createLinearGradient(-TWs / 2, -THs / 2, TWs / 2, THs / 2); wood.addColorStop(0, '#8a4b25'); wood.addColorStop(1, '#4e240f');
+  g.fillStyle = wood; cardRR(g, -TWs / 2 - rail, -THs / 2 - rail, TWs + rail * 2, THs + rail * 2, 16); g.fill();
+  g.shadowColor = 'transparent';
+  const felt = g.createRadialGradient(0, 0, 10, 0, 0, THs * 0.65); felt.addColorStop(0, '#22b06b'); felt.addColorStop(1, '#0c6138');
+  g.fillStyle = felt; g.fillRect(-TWs / 2, -THs / 2, TWs, THs);
+  g.translate(-TWs / 2, -THs / 2); g.scale(ts, ts);
+  for (const p of makePockets()) { g.beginPath(); g.arc(p.x, p.y, p.r + 4, 0, 7); g.fillStyle = '#120c08'; g.fill(); }
+  g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 3;
+  for (const t of [0, 1]) { const sp = spawnPos(t); g.beginPath(); g.moveTo(0, sp.y); g.lineTo(P.TW, sp.y); g.stroke(); }
+  for (const b of (r.balls || [])) cardBall(g, b.x, b.y, P.R, b);
+  g.restore();
+
+  // 左：題名・二つ名・理由・結果・記録の札
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  // 題名の札
+  g.font = `800 30px ${ff}`; const tw = g.measureText('同時ビリヤード').width;
+  g.fillStyle = 'rgba(255,255,255,.1)'; cardRR(g, 64, 48, tw + 74, 52, 26); g.fill();
+  cardDot(g, 92, 74, 9, COL.you); cardDot(g, 114, 74, 9, COL.cpu);
+  g.fillStyle = '#fff'; g.fillText('同時ビリヤード', 134, 85);
+  // 二つ名
+  g.font = `800 26px ${ff}`; g.fillStyle = gold; g.fillText('二 つ 名', 70, 168);
+  const name = `「${r.title.name}」`;
+  let fs = 104; g.font = `900 ${fs}px ${ff}`; while (g.measureText(name).width > 600 && fs > 50) { fs -= 4; g.font = `900 ${fs}px ${ff}`; }
+  const ny = 168 + fs * 0.95;
+  g.save(); g.shadowColor = 'rgba(255,190,40,.55)'; g.shadowBlur = 28;
+  const gg = g.createLinearGradient(0, ny - fs, 0, ny); gg.addColorStop(0, '#fff2b0'); gg.addColorStop(0.55, gold); gg.addColorStop(1, '#e89a00');
+  g.fillStyle = gg; g.fillText(name, 52, ny); g.restore();
+  g.font = `700 32px ${ff}`; g.fillStyle = 'rgba(255,255,255,.86)'; g.fillText(r.title.why, 72, ny + 52);
+  // 結果：勝ち／負けの札と点
+  const ry = ny + 128;
+  g.font = `900 30px ${ff}`; const lab = r.win ? '勝ち' : '負け', lw = g.measureText(lab).width + 40;
+  g.fillStyle = r.win ? gold : '#5a6585'; cardRR(g, 70, ry - 36, lw, 48, 10); g.fill();
+  g.fillStyle = r.win ? '#1b2233' : '#fff'; g.fillText(lab, 90, ry);
+  let x = 70 + lw + 22; g.font = `900 52px ${ff}`;
+  const part = (t, col) => { g.fillStyle = col; g.fillText(t, x, ry + 6); x += g.measureText(t).width; };
+  part(String(r.score[0]), '#6fb0ff'); part(' − ', 'rgba(255,255,255,.7)'); part(String(r.score[1]), '#ff8b7f');
+  g.font = `700 26px ${ff}`; g.fillStyle = 'rgba(255,255,255,.6)';
+  const sub = r.win ? (r.score[0] >= P.need && !r.ot ? `${r.time.toFixed(1)}秒` : r.ot ? '延長' : '判定') : `CPU Lv.${r.lvl + 1}`;
+  g.fillText(sub, x + 18, ry);
+  // 記録の札（左下は空けるため、このあたりまで）
+  const chips = [['最高', best + '連勝'], ['妨害', (r.st.stun[0] + r.st.ko[0]) + '回'], ['連続IN', r.st.maxCombo[0] >= 2 ? r.st.maxCombo[0] + '個' : '−'], ['スマッシュ', r.st.smash[0] + '回']];
+  let cx2 = 70; const cy = ry + 42;
+  for (const [k, v] of chips) {
+    g.font = `700 20px ${ff}`; const kw = g.measureText(k).width; g.font = `900 28px ${ff}`; const vw = g.measureText(v).width;
+    const w = Math.max(kw, vw) + 32;
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; cardRR(g, cx2, cy, w, 74, 12); g.fill(); g.stroke();
+    g.font = `700 20px ${ff}`; g.fillStyle = 'rgba(255,255,255,.6)'; g.fillText(k, cx2 + 16, cy + 28);
+    g.font = `900 28px ${ff}`; g.fillStyle = '#fff'; g.fillText(v, cx2 + 16, cy + 62);
+    cx2 += w + 12;
+  }
   c.toBlob(b => { cardBlob = b; $('bSave').disabled = false; }, 'image/png');
+}
+function cardRR(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function cardDot(g, x, y, r, c) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); }
+// 共有画像の球（ゲームと同じ見分け方：手玉は白＋チームの色の輪と点、色球は色一色）
+function cardBall(g, x, y, r, b) {
+  let c1, c2;
+  if (b.kind === 'cue') { c1 = '#ffffff'; c2 = '#d8d3c4'; } else if (b.team === 0) { c1 = '#5aa2ff'; c2 = '#0f3f9e'; } else { c1 = '#ff7a6c'; c2 = '#9c160d'; }
+  g.beginPath(); g.ellipse(x + r * 0.25, y + r * 0.35, r, r * 0.9, 0, 0, 7); g.fillStyle = 'rgba(0,0,0,.3)'; g.fill();
+  const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.05); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = gr; g.fill();
+  if (b.kind === 'cue') { const tc = b.team === 0 ? COL.you : COL.cpu; g.lineWidth = r * 0.26; g.strokeStyle = tc; g.beginPath(); g.arc(x, y, r - g.lineWidth / 2, 0, 7); g.stroke(); cardDot(g, x, y, r * 0.3, tc); }
+  cardDot(g, x - r * 0.35, y - r * 0.4, r * 0.22, 'rgba(255,255,255,.55)');
 }
 const isPhone = () => matchMedia('(pointer:coarse)').matches;
 function toast(s) { const t = $('toast'); t.textContent = s; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2600); }
