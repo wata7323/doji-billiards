@@ -1,0 +1,134 @@
+[
+  {
+    "file": "clack_01.mp3",
+    "freesound_id": 539854,
+    "original_name": "billiard ball clack",
+    "author": "Za-Games",
+    "source_url": "https://freesound.org/people/Za-Games/sounds/539854/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 0.239297,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "rail_01.mp3",
+    "freesound_id": 42364,
+    "original_name": "pool-ball-bounce-off-rail.wav",
+    "author": "mccarthy@bedmas.com",
+    "source_url": "https://freesound.org/people/mccarthy@bedmas.com/sounds/42364/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 0.731565,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "cue_01.mp3",
+    "freesound_id": 42365,
+    "original_name": "pool-ball-strike.wav",
+    "author": "mccarthy@bedmas.com",
+    "source_url": "https://freesound.org/people/mccarthy@bedmas.com/sounds/42365/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 1.72442,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "pocket_01.mp3",
+    "freesound_id": 441857,
+    "original_name": "B_1 pool ball falling.wav",
+    "author": "Yarmonics",
+    "source_url": "https://freesound.org/people/Yarmonics/sounds/441857/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 0.721198,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "mine_01.mp3",
+    "freesound_id": 717771,
+    "original_name": "victory chime",
+    "author": "1bob",
+    "source_url": "https://freesound.org/people/1bob/sounds/717771/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 0.807823,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "thud_01.mp3",
+    "freesound_id": 653370,
+    "original_name": "DullThud.wav",
+    "author": "TriqyStudio",
+    "source_url": "https://freesound.org/people/TriqyStudio/sounds/653370/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 0.592109,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "zap_01.mp3",
+    "freesound_id": 512471,
+    "original_name": "Electric zap.wav",
+    "author": "michael_grinnell",
+    "source_url": "https://freesound.org/people/michael_grinnell/sounds/512471/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 0.224966,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "charged_01.mp3",
+    "freesound_id": 172631,
+    "original_name": "Power Up Charge [Remix of LegoLunatic's Charged laser 151243]",
+    "author": "qubodup",
+    "source_url": "https://freesound.org/people/qubodup/sounds/172631/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 1.0,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "beep_01.mp3",
+    "freesound_id": 237716,
+    "original_name": "beepH.mp3",
+    "author": "Hydranos",
+    "source_url": "https://freesound.org/people/Hydranos/sounds/237716/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 1.0,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "win_01.mp3",
+    "freesound_id": 580310,
+    "original_name": "Fanfare 2 - Rpg",
+    "author": "colorsCrimsonTears",
+    "source_url": "https://freesound.org/people/colorsCrimsonTears/sounds/580310/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 1.80858,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "lose_01.mp3",
+    "freesound_id": 135831,
+    "original_name": "End Game - Fail",
+    "author": "davidbain",
+    "source_url": "https://freesound.org/people/davidbain/sounds/135831/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 2.5,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  },
+  {
+    "file": "slow_01.mp3",
+    "freesound_id": 742905,
+    "original_name": "Woosh - Plastic perforated steak spatula 6",
+    "author": "Sadiquecat",
+    "source_url": "https://freesound.org/people/Sadiquecat/sounds/742905/",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "original_duration": 1.05914,
+    "normalized": true,
+    "fetched_at": "2026-11-29"
+  }
+]

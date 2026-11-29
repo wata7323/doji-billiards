@@ -73,6 +73,25 @@ button{font-family:inherit;cursor:pointer}
 @media (max-width:370px){.side{gap:6px}.lbl{font-size:11px}.dot{width:11px;height:11px}.dots{gap:3px}#timer{min-width:44px;font-size:20px}.ib{width:36px;height:36px}}
 @media (max-height:640px){.howto p{font-size:12.5px;line-height:1.5}.howto h3{margin-top:6px}.card h2{margin-bottom:4px}}
 #start .lead{font-size:15px;color:#4a5370}
+#rkBox{display:none;margin-top:12px;padding-top:10px;border-top:1px solid #e3e7f0}
+#rkBox.on{display:block}
+#rkMsg{font-size:13px;color:#4a5370;margin:0 0 6px}
+#rkMsg b{color:var(--cardink)}
+.rkf{display:flex;gap:8px}
+.rkf input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 10px;border:2px solid #d5dbe8;border-radius:10px;color:var(--cardink);user-select:text;-webkit-user-select:text}
+.rkf button{flex:none;border:0;border-radius:10px;background:var(--you);color:#fff;font-weight:800;font-size:15px;padding:0 14px}
+.rkf button:disabled{background:#c4cad8}
+.tabs{display:flex;gap:6px;justify-content:center;margin:0 0 10px}
+.tabs button{border:2px solid #d5dbe8;background:#fff;color:#4a5370;border-radius:999px;font-weight:700;font-size:14px;padding:6px 16px}
+.tabs button.on{background:var(--cardink);border-color:var(--cardink);color:#fff}
+#rkList{text-align:left;min-height:120px}
+#rkList .e{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid #eef1f7;font-size:15px}
+#rkList .e i{font-style:normal;font-weight:800;width:2.6em;text-align:right;color:#8a93a8;font-variant-numeric:tabular-nums}
+#rkList .e span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rkList .e b{font-variant-numeric:tabular-nums}
+#rkList .e.me{background:#fff6d6;border-radius:8px}
+#rkList .e.top i{color:#e8a400}
+#rkList .empty{text-align:center;color:#8a93a8;font-size:14px;margin:30px 0}
 #start h1{margin:0 0 6px;font-size:clamp(28px,4.6vh,36px)}
 #start h1 span{color:var(--you)}#start h1 em{font-style:normal;color:var(--cpu)}
 </style>
@@ -99,6 +118,7 @@ button{font-family:inherit;cursor:pointer}
   <p class="lead">順番なし。CPUと同時に突き合う。</p>
   <p id="sBest" style="color:#8a93a8;font-size:13px"></p>
   <button class="big" id="bGo">あそぶ</button>
+  <button class="sub" id="bRank">ランキング</button>
 </div></div>
 
 <div class="ov" id="help"><div class="card howto">
@@ -124,7 +144,7 @@ button{font-family:inherit;cursor:pointer}
   <p><b>白球アタック</b>：自分の白球を相手の白球に強く当てると、相手はしばらくしびれて突けません。スマッシュで当てると長くしびれます。CPUもねらってくるので、「！」が出たら逃げましょう。</p>
   <p>CPUはキューを構えてから突きます。CPUが狙っている球を先に弾き飛ばすと邪魔できます。連勝するとCPUが強くなります。</p>
   </details>
-  <div class="ver">同時ビリヤード｜ver. 0.2.2</div>
+  <div class="ver">同時ビリヤード｜ver. 0.3.1</div>
 </div></div>
 
 <div class="ov" id="pause"><div class="card">
@@ -139,11 +159,21 @@ button{font-family:inherit;cursor:pointer}
   <p id="rNum"></p>
   <p id="rBest"></p>
   <button class="big" id="bRetry">もう一回</button>
-  <button class="sub" id="bVideo" style="display:none">ベストショット動画</button>
+  <div id="rkBox">
+    <p id="rkMsg"></p>
+    <div class="rkf"><input id="rkName" maxlength="8" placeholder="なまえ（ひらがな・カタカナ）" autocomplete="nickname" enterkeyhint="send"><button id="rkGo">登録</button></div>
+  </div>
   <div class="row">
     <button class="ib" id="bShare" aria-label="X で共有"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.3L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z" transform="scale(.86) translate(2 2)"/></svg></button>
+    <button class="ib" id="bRank2" aria-label="ランキング"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7"/></svg></button>
     <button class="ib" id="bSave" aria-label="画像を保存／共有" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button>
   </div>
+</div></div>
+<div class="ov" id="rank"><div class="card">
+  <button class="x" aria-label="閉じる">×</button>
+  <h2>最高連勝ランキング</h2>
+  <div class="tabs"><button data-per="day">今日</button><button data-per="all">全期間</button></div>
+  <div id="rkList"></div>
 </div></div>
 <div id="toast"></div>
 
@@ -167,9 +197,10 @@ const P = {
   aiErr0: 0.15, aiErrK: 0.75, aiErrMin: 0.014,     // 狙いのぶれ（ラジアン）
   aiThink0: 2.2, aiThinkK: 0.825, aiThinkMin: 0.42, // 構えてから突くまで
   aiCutMax: 1.2, aiPowK: 1.3, aiWaitV: 260,         // 薄く当てる限界・強さの余裕・待つ速さ
+  aiLvTo: 9, aiLvAfter: 0.25,                      // 強さの上がり方：Lv1〜Lv10 で以前の Lv1〜Lv2 ぶん上がり、その先は1つごとに以前の 0.25 Lv ぶん
   aiBreak: [0.12, 0.45],                            // ブレイクの遅れ
-  aiSmash0: -0.07, aiSmashK: 0.08, aiSmashMax: 0.6,  // 強い突きのときにスマッシュを使う割合（Lv1 は使わない）
-  aiAtk0: -0.04, aiAtkK: 0.045, aiAtkMax: 0.35, aiAtkRange: 380, // 白球アタックを選ぶ割合と届く距離（Lv1 は使わない）
+  aiSmash0: -0.07, aiSmashK: 0.08, aiSmashMax: 0.6,  // 強い突きのときにスマッシュを使う割合（強さ aiLv が 0.9 を超える Lv9 ごろから使う）
+  aiAtk0: -0.04, aiAtkK: 0.045, aiAtkMax: 0.35, aiAtkRange: 380, // 白球アタックを選ぶ割合と届く距離（Lv9 ごろから使う）
   // 溜めスマッシュ
   smashHold: 0.4, smashMul: 1.4, smashCd: 2.0, smashT: 0.8, // 最大で保つ秒・速さの倍率・待ち時間の倍率・スマッシュ扱いの秒
   // 連続IN
@@ -322,8 +353,10 @@ function step(G, dt, ai = [1]) {
   physics(G, dt);
 }
 // ---- CPU ----
-function aiErr(lvl) { return Math.max(P.aiErrMin, P.aiErr0 * Math.pow(P.aiErrK, lvl)); }
-function aiThinkT(lvl) { return Math.max(P.aiThinkMin, P.aiThink0 * Math.pow(P.aiThinkK, lvl)); }
+// 連勝数 → 強さ（以前の Lv の数え方。小数あり）。上がり方をゆるやかにする
+function aiLv(lvl) { return lvl <= P.aiLvTo ? lvl / P.aiLvTo : 1 + (lvl - P.aiLvTo) * P.aiLvAfter; }
+function aiErr(lvl) { return Math.max(P.aiErrMin, P.aiErr0 * Math.pow(P.aiErrK, aiLv(lvl))); }
+function aiThinkT(lvl) { return Math.max(P.aiThinkMin, P.aiThink0 * Math.pow(P.aiThinkK, aiLv(lvl))); }
 function segClear(G, x1, y1, x2, y2, skip) {
   const vx = x2 - x1, vy = y2 - y1, L2 = vx * vx + vy * vy || 1, lim = (2 * P.R * 0.98) ** 2;
   for (const b of G.balls) {
@@ -372,8 +405,8 @@ function aiUpdate(G, t, dt) {
   if (!canShoot(G, t) || Math.hypot(c.vx, c.vy) > P.aiWaitV * 1.5) { if (!canShoot(G, t)) { A.aiming = false; A.plan = null; } return; }
   if (!A.aiming) {
     A.aiming = true; A.think = A.thinkMax = aiThinkT(G.lvl) * (0.75 + 0.5 * G.rnd());
-    A.atk = G.rnd() < Math.min(P.aiAtkMax, P.aiAtk0 + P.aiAtkK * G.lvl);
-    A.smash = G.rnd() < Math.min(P.aiSmashMax, P.aiSmash0 + P.aiSmashK * G.lvl);
+    A.atk = G.rnd() < Math.min(P.aiAtkMax, P.aiAtk0 + P.aiAtkK * aiLv(G.lvl));
+    A.smash = G.rnd() < Math.min(P.aiSmashMax, P.aiSmash0 + P.aiSmashK * aiLv(G.lvl));
     if (A.smash) { A.think += P.smashHold; A.thinkMax = A.think; }   // 溜める時間も見せる
   }
   A.plan = (A.atk && aiAttack(G, t)) || aiPlan(G, t);
@@ -409,7 +442,8 @@ function predict(G, team, dx, dy) {
 
 // ================= 表示・入力・音 =================
 const $ = id => document.getElementById(id);
-const cv = $('cv'); let cx = cv.getContext('2d');   // ベストショット動画を描くときだけ差し替える
+const VERSION = '0.3.1';
+const cv = $('cv'), cx = cv.getContext('2d');
 const RAIL = 30;
 let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
 const store = {
@@ -431,46 +465,65 @@ function fit() {
 }
 addEventListener('resize', fit);
 
-// ---------- 音（その場で合成） ----------
-let AC = null, master = null, voices = 0; const lastAt = {};
-function audio() {
-  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
-  try {
-    AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.06 });
-    const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(AC.destination);
-    master = AC.createGain(); master.gain.value = sound ? 0.8 : 0; master.connect(comp);
-  } catch (e) { AC = null; }
+// ---------- 音（Freesound の CC0 録音。出典は sfx/SFX_LICENSES.md） ----------
+/*SND-START*/
+// 起動時に読み込んでおき、最初の操作で鳴らせるようにする。毎回、速さと音量を少し変えて鳴らす
+// 耳に痛くしない：電子音（beep・zap）は高い音を削る。音程のある音は揺らぎを小さくし、高さを変えるときは音階（ドレミ）の比にする。同時に鳴る音程のある音は1つにする
+const SND_FILES = ['clack', 'rail', 'cue', 'pocket', 'mine', 'thud', 'zap', 'charged', 'beep', 'win', 'lose', 'slow'];
+const SCALE = [1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2];   // ドレミファソラシド（連続INで1つずつ上がる）
+let AC = null, master = null; const BUF = {}, lastAt = {}, VOICES = {};
+try {
+  AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.06 });
+  // リミッター（重ねて鳴らしても音割れしないように）
+  const lim = AC.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.1;
+  const out = AC.createGain(); out.gain.value = 0.8;
+  master = AC.createGain(); master.gain.value = sound ? 1 : 0; master.connect(lim).connect(out).connect(AC.destination);
+  SND_FILES.forEach(n => fetch('sfx/' + n + '_01.mp3').then(r => { if (!r.ok) throw new Error(n + ': HTTP ' + r.status); return r.arrayBuffer(); })
+    .then(a => new Promise((ok, ng) => AC.decodeAudioData(a, ok, ng))).then(b => { BUF[n] = b; }).catch(e => console.warn('[SFX] 読み込み失敗:', e)));
+} catch (e) { AC = null; }
+function audio() { if (AC && AC.state !== 'running') AC.resume(); }
+const rnd = r => 1 + (Math.random() * 2 - 1) * r;
+// name: 音の名前 / vol: 音量 / rate: 再生の速さ / pr, vr: 毎回の揺らぎ / gap: 同じ音を続けて鳴らせる最短の間隔 / at: 遅らせる秒数
+// lp: この周波数より高い音を削る（耳に痛い電子音をやわらげる） / key: 間隔と同時数を数える単位
+function snd(name, { vol = 1, rate = 1, pr = 0.05, vr = 0.1, gap = 0.03, at = 0, lp = 0, key = name } = {}) {
+  if (!AC || !sound || AC.state !== 'running' || !BUF[name]) return;
+  const t = AC.currentTime; if (lastAt[key] && t - lastAt[key] < gap) return; lastAt[key] = t;
+  const s = AC.createBufferSource(), g = AC.createGain();
+  s.buffer = BUF[name]; s.playbackRate.value = rate * rnd(pr); g.gain.value = Math.max(0, vol * rnd(vr));
+  if (lp) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.5; s.connect(f).connect(g); } else s.connect(g);
+  g.connect(master);
+  const list = VOICES[key] || (VOICES[key] = []);
+  if (list.length >= 4) { const o = list.shift(); o.g.gain.setTargetAtTime(0, t, 0.01); try { o.s.stop(t + 0.06); } catch (e) { } }   // 同じ音は4つまで。古いものから止める
+  const v = { s, g }; list.push(v); s.onended = () => { const k = list.indexOf(v); if (k >= 0) list.splice(k, 1); };
+  s.start(t + at);
 }
-let noiseBuf = null;
-function noise() { if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.5, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return noiseBuf; }
-function play(name, fn, gap = 0.03) {
-  if (!AC || !sound || voices > 14) return;
-  const t = AC.currentTime; if (lastAt[name] && t - lastAt[name] < gap) return; lastAt[name] = t;
-  voices++; setTimeout(() => voices--, 400); try { fn(t); } catch (e) { }
-}
-function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
-function tone(t, f, type, peak, dec, f2) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dec); env(g, t, 0.002, peak, dec); o.connect(g).connect(master); o.start(t); o.stop(t + dec + 0.05); }
-function nz(t, f, q, peak, dec, type = 'bandpass') { const s = AC.createBufferSource(), bq = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noise(); bq.type = type; bq.frequency.value = f; bq.Q.value = q; env(g, t, 0.001, peak, dec); s.connect(bq).connect(g).connect(master); s.start(t, Math.random() * 0.3); s.stop(t + dec + 0.05); }
 const SFX = {
-  clack: v => play('clack', t => { const a = clamp(v / 1100, 0.08, 1); tone(t, 2600 + Math.random() * 500, 'sine', 0.5 * a, 0.05); nz(t, 3800, 2.5, 0.45 * a, 0.035); }, 0.025),
-  rail: v => play('rail', t => { const a = clamp(v / 1200, 0.05, 0.6); nz(t, 420, 1.2, a, 0.08, 'lowpass'); tone(t, 140, 'sine', a * 0.6, 0.08); }, 0.04),
-  cue: p => play('cue', t => { tone(t, 900 - p * 300, 'triangle', 0.35 + p * 0.3, 0.05); nz(t, 1800, 1.5, 0.25 + p * 0.3, 0.04); }),
-  pocket: () => play('pocket', t => { tone(t, 180, 'sine', 0.6, 0.18, 90); nz(t, 900, 3, 0.25, 0.12); nz(t + 0.07, 1300, 4, 0.15, 0.1); tone(t + 0.02, 880, 'triangle', 0.18, 0.12); tone(t + 0.09, 1320, 'triangle', 0.18, 0.16); }, 0.05),
-  mine: () => play('mine', t => { [784, 988, 1319].forEach((f, i) => tone(t + i * 0.05, f, 'triangle', 0.22, 0.14)); }, 0.05),
-  scratch: () => play('scr', t => { tone(t, 420, 'square', 0.12, 0.22, 160); }),
-  ready: () => play('ready', t => tone(t, 1400, 'sine', 0.1, 0.06), 0.1),
-  beep: hi => play('beep' + hi, t => tone(t, hi ? 1320 : 660, 'square', 0.12, hi ? 0.3 : 0.12)),
-  win: () => play('win', t => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.08, f, 'triangle', 0.25, 0.3)); nz(t + 0.3, 6000, 0.5, 0.12, 0.6, 'highpass'); }),
-  lose: () => play('lose', t => { [523, 440, 349].forEach((f, i) => tone(t + i * 0.14, f, 'triangle', 0.22, 0.3)); }),
-  ot: () => play('ot', t => { tone(t, 880, 'square', 0.12, 0.12); tone(t + 0.15, 880, 'square', 0.12, 0.12); }),
-  charged: () => play('chg', t => { tone(t, 600, 'sawtooth', 0.12, 0.18, 1800); tone(t + 0.1, 1760, 'triangle', 0.2, 0.2); }, 0.1),
-  smash: () => play('smash', t => { tone(t, 220, 'sine', 0.7, 0.25, 60); nz(t, 2500, 0.8, 0.6, 0.12); nz(t, 500, 1, 0.5, 0.2, 'lowpass'); }, 0.05),
-  combo: n => play('combo', t => { const b = 660 * Math.pow(1.1225, Math.min(n, 8) * 2); [1, 1.26, 1.5, 2].forEach((m, i) => tone(t + i * 0.045, b * m, 'triangle', 0.22, 0.18)); }, 0.05),
-  stun: () => play('stun', t => { tone(t, 110, 'sine', 0.8, 0.3, 45); nz(t, 300, 0.7, 0.7, 0.25, 'lowpass'); [1500, 1900, 1700].forEach((f, i) => tone(t + 0.12 + i * 0.07, f, 'sine', 0.1, 0.1)); }, 0.1),
-  slow: () => play('slow', t => { nz(t, 1200, 0.6, 0.25, 0.6, 'lowpass'); tone(t, 300, 'sine', 0.25, 0.6, 120); }, 1),
+  // 球どうし：強く当たるほど大きく、少し高く
+  clack: v => { const a = clamp(v / 1100, 0.08, 1); snd('clack', { vol: 0.25 + 0.75 * a, rate: 0.92 + 0.16 * a, pr: 0.08, gap: 0.025 }); },
+  rail: v => { const a = clamp(v / 1200, 0.05, 0.8); snd('rail', { vol: 0.2 + 0.8 * a, rate: 0.9 + 0.15 * a, gap: 0.04 }); },
+  cue: p => snd('cue', { vol: 0.45 + p * 0.55, rate: 1.08 - p * 0.12 }),
+  pocket: () => snd('pocket', { vol: 0.9, gap: 0.05 }),
+  mine: () => snd('mine', { vol: 0.5, pr: 0.01, gap: 0.05 }),
+  // 白球が落ちた：ポケットの音を低く＋1オクターブ下の合図（やわらかく）
+  scratch: () => { snd('pocket', { vol: 0.8, rate: 0.8, key: 'scr' }); snd('beep', { vol: 0.3, rate: 0.5, pr: 0, at: 0.08, lp: 1800, key: 'scrB' }); },
+  ready: () => snd('beep', { vol: 0.14, rate: 1.5, pr: 0, gap: 0.1, lp: 2400, key: 'ready' }),
+  // 秒読みは低く、ブレイクは5度上（ドとソ。濁らない組み合わせ）
+  beep: hi => snd('beep', { vol: hi ? 0.5 : 0.35, rate: hi ? 1.5 : 1, pr: 0, vr: 0, lp: 3000, key: 'beep' + hi }),
+  win: () => snd('win', { vol: 0.8, pr: 0, vr: 0, at: 0.12 }),
+  lose: () => snd('lose', { vol: 0.6, pr: 0, vr: 0, at: 0.12 }),
+  ot: () => { snd('beep', { vol: 0.4, rate: 1.5, pr: 0, lp: 3000, key: 'ot1' }); snd('beep', { vol: 0.4, rate: 1.5, pr: 0, lp: 3000, at: 0.15, key: 'ot2' }); },
+  charged: () => snd('charged', { vol: 0.45, pr: 0.01, gap: 0.1 }),
+  // スマッシュ：突く音＋重い音を重ねる
+  smash: () => { snd('cue', { vol: 1, rate: 0.9, key: 'smash' }); snd('thud', { vol: 0.8, rate: 0.9, key: 'smashT' }); },
+  // 連続IN：数が増えるほど音階で1つずつ高く（ダブル＝レ、トリプル＝ミ…）
+  combo: n => snd('mine', { vol: 0.6, rate: SCALE[clamp(n - 1, 0, SCALE.length - 1)], pr: 0, gap: 0.05, key: 'combo' }),
+  // 白球アタック：重い音＋しびれる音（高い音を削って、刺さらないように）
+  stun: () => { snd('thud', { vol: 0.9, rate: 0.8, gap: 0.1, key: 'stunT' }); snd('zap', { vol: 0.45, gap: 0.1, at: 0.04, lp: 3500, key: 'stun' }); },
+  slow: () => snd('slow', { vol: 0.6, rate: 0.7, pr: 0.02, gap: 1 }),
 };
+/*SND-END*/
 function setSound(on) {
-  sound = on; store.set('snd', on); if (master) master.gain.value = on ? 0.8 : 0;
+  sound = on; store.set('snd', on); if (master) master.gain.value = on ? 1 : 0;
   $('bSound').innerHTML = on
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
@@ -757,14 +810,14 @@ function handleEvents() {
         const vi = G.cue[e.team];
         FX.texts.push({ s: 'ドーン！', x: clamp(e.x, 90, P.TW - 90), y: clamp(e.y - 40, 60, P.TH - 60), size: e.smash ? 50 : 40, c: '#ffe14d', t: 0, life: 0.9 });
         FX.texts.push({ s: e.team === 0 ? 'しびれた！' : 'CPUがしびれた！', x: vi.x, y: vi.y, follow: vi, dy: 46, size: 22, c: '#fff', t: 0, life: 1.1 });
-        if (e.team === 1) { G.ai.aiming = false; G.ai.plan = null; recMark(e.smash ? 3 : 2); }
+        if (e.team === 1) { G.ai.aiming = false; G.ai.plan = null; }
         if (e.team === 0 && !TIP.done.stun) { tipDone('stun'); FX.texts.push({ s: 'あなたも白球を相手の白球に当てれば、しびれさせられる', x: P.TW / 2, y: P.TH / 2, size: 14, c: '#fff', t: 0, life: 2.6 }); }
         break;
       }
       case 'pocket': {
         const b = { kind: e.kind, team: e.team }; FX.falls.push({ x: e.x, y: e.y, px: e.px, py: e.py, b, t: 0 });
         if (e.kind === 'cue') { SFX.scratch(); FX.texts.push({ s: e.team === 0 ? '白球が落ちた！' : 'CPUの白球が落ちた！', x: clamp(e.px, 90, P.TW - 90), y: clamp(e.py, 60, P.TH - 60), size: 22, c: '#fff', t: 0, life: 1 }); break; }
-        SFX.pocket(); if (e.team === 0) { SFX.mine(); recMark(1 + (e.combo >= 2 ? e.combo : 0) + (G.winner === 0 ? 3 : 0) + (FX.slowOn ? 1 : 0)); }
+        SFX.pocket(); if (e.team === 0 && e.combo < 2 && G.winner < 0) SFX.mine();   // 連続IN・決着の1球は、別の音（連続IN・勝ち）だけにして重ねない
         const c = e.team === 0 ? COL.you : COL.cpu;
         FX.rings.push({ x: e.px, y: e.py, r0: 10, r1: 70, c, t: 0, life: 0.45 }); FX.rings.push({ x: e.px, y: e.py, r0: 5, r1: 40, c: '#fff', t: 0, life: 0.3 });
         sparks(e.px, e.py, 10, c, 500);
@@ -795,8 +848,9 @@ function updHud() {
 
 // ---------- 進行 ----------
 function newMatch() {
+  playLog('quit');
   seed = (seed * 1664525 + 1013904223) >>> 0;
-  G = newGame(seed, streak); lastBeep = 4; recReset(); $('bVideo').style.display = 'none';
+  G = newGame(seed, streak); lastBeep = 4;
   FX.parts = []; FX.rings = []; FX.texts = []; FX.falls = []; FX.big = null; FX.aiAng = null; FX.flash = 0;
   FX.trail = {}; FX.cam.z = 1; FX.ts = 1; FX.slowHold = 0; FX.slowOn = false; IN.hold = 0; IN.charged = false;
   ['dots0', 'dots1'].forEach(id => $(id).innerHTML = ''); updDots(0); updDots(1); updHud();
@@ -806,11 +860,12 @@ function newMatch() {
 let overT = 0;
 function onOver(team) {
   const win = team === 0;
-  if (win) { streak++; if (streak > best) { best = streak; store.set('best', best); } SFX.win(); FX.big = { s: '勝ち！', size: 80, c: '#ffd23f', t: 0, life: 1 }; confetti(); }
+  if (win) { streak++; if (streak > best) { best = streak; store.set('best', best); store.set('best_at', Date.now()); } SFX.win(); FX.big = { s: '勝ち！', size: 80, c: '#ffd23f', t: 0, life: 1 }; confetti(); }
   else { SFX.lose(); FX.big = { s: 'CPUの勝ち', size: 54, c: '#ff8b7f', t: 0, life: 1 }; }
   overT = 1.1; IN.on = false;
   const lost = win ? 0 : streak; if (!win) streak = 0;
   lastResult = { win, streak: win ? streak : 0, lost, time: G.t, score: G.score.slice() };
+  playLog(win ? 'win' : 'lose');
 }
 let lastResult = null;
 function confetti() { for (let i = 0; i < 60; i++) { const x = Math.random() * P.TW, c = ['#ffd23f', '#2f86ff', '#ff4b3e', '#3ddc84', '#fff'][i % 5]; FX.parts.push({ x, y: -10, vx: (Math.random() - 0.5) * 120, vy: 250 + Math.random() * 350, t: 0, life: 1.6 + Math.random(), c }); } }
@@ -825,8 +880,8 @@ function showResult() {
   $('rNum').textContent = r.win ? `${r.streak}連勝！ ${r.time.toFixed(1)}秒で5個` : `あなた ${r.score[0]} − ${r.score[1]} CPU`;
   $('rBest').textContent = '最高 ' + best + '連勝';
   $('bSave').disabled = true; cardBlob = null; makeCard(r);
+  rkOverUI();
   $('result').classList.add('show');
-  if (REC.cand) recCommit(); makeVideo();
 }
 function togglePause(on) {
   if (!G || G.phase === 'over') return;
@@ -868,7 +923,7 @@ function loop(now) {
       updSlow(dt);
       step(G, dt * FX.ts);
       if (pc === 'count' && G.phase === 'count') { const n = Math.ceil(G.count / (P.countT / 3)); if (n < lastBeep) { lastBeep = n; SFX.beep(false); } }
-      handleEvents(); updHud(); if (started) recFrame(dt);
+      handleEvents(); updHud();
       if (G.phase === 'over' && overT > 0) { overT -= dt; if (overT <= 0) showResult(); }
     }
     render(paused ? 0 : dt);
@@ -876,105 +931,86 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// ---------- ベストショット（場面を記録しておき、結果画面で動画にする） ----------
-// 毎コマ球の位置と文字を覚えておく。見せ場（自分の球が入る・連続IN・決着・白球アタック）が起きたら
-// その前 REC_PRE 秒〜後 REC_POST 秒を候補にし、点の一番高い場面を残す
-const REC = { t: 0, buf: [], cand: null, best: null, blob: null, ext: '', token: 0, meta: [], cueIdx: [] };
-const REC_PRE = 2.2, REC_POST = 1.3, REC_MAX = 6, VW = 540, VH = 960;
-function recReset() {
-  REC.t = 0; REC.buf = []; REC.cand = null; REC.best = null; REC.blob = null; REC.token++;
-  REC.meta = G.balls.map(b => ({ kind: b.kind, team: b.team })); REC.cueIdx = [0, 1].map(t => G.balls.indexOf(G.cue[t]));
-}
-function recFrame(dt) {
-  if (G.phase === 'count' || (G.phase === 'over' && overT <= 0)) return;
-  REC.t += dt;
-  const f = { t: REC.t, b: G.balls.map(b => b.alive ? [b.x, b.y] : null),
-    tx: FX.texts.map(t => ({ s: t.s, x: t.x, y: t.y, size: t.size, c: t.c, k: t.t / t.life })),
-    rg: FX.rings.map(r => ({ x: r.x, y: r.y, r0: r.r0, r1: r.r1, c: r.c, k: r.t / r.life })),
-    big: FX.big ? { s: FX.big.s, size: FX.big.size, c: FX.big.c, k: FX.big.t / FX.big.life } : null,
-    cam: { x: FX.cam.x, y: FX.cam.y, z: FX.cam.z }, sc: G.score.slice(), stun: G.stun.slice() };
-  REC.buf.push(f); while (REC.buf.length && REC.buf[0].t < REC.t - REC_PRE) REC.buf.shift();
-  const c = REC.cand;
-  if (c) { c.frames.push(f); if (REC.t >= c.until || REC.t - c.frames[0].t > REC_MAX) recCommit(); }
-}
-function recMark(v) {
-  const c = REC.cand;
-  if (c) { c.val += v; c.until = Math.max(c.until, REC.t + REC_POST); return; }   // 続けて起きた見せ場は1本にまとめて点を足す
-  REC.cand = { val: v, until: REC.t + REC_POST, frames: REC.buf.slice() };
-}
-function recCommit() { const c = REC.cand; REC.cand = null; if (c && c.frames.length > 5 && (!REC.best || c.val >= REC.best.val)) REC.best = c; }
-function recMime() {
-  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
-  for (const m of ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) { } }
-  return null;
-}
-// 記録した1コマを、動画用のキャンバスに描く（描画の関数をそのまま使うため、描く間だけ画面の変数を差し替える）
-function recDraw(og, f) {
-  const sv = [cx, W, H, S, OX, OY];
-  cx = og; W = VW; H = VH;
-  const top = 96, bot = 70, RW = P.TW + RAIL * 2, RH = P.TH + RAIL * 2;
-  S = Math.min((W - 24) / RW, (H - top - bot) / RH); OX = (W - RW * S) / 2 + RAIL * S; OY = top + ((H - top - bot) - RH * S) / 2 + RAIL * S;
+// ---------- 遊んだ回数の集計（送るのは、勝ち負け・Lv・落とした数・秒・突いた回数と技の回数だけ） ----------
+const ONLINE = /^https?:$/.test(location.protocol);
+const hex = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(x => x.toString(16).padStart(2, '0')).join(''); };
+// 1試合が終わったとき（勝ち・負け・途中でやめた・やり直した・画面を離れた）。1試合につき1度だけ
+function playLog(res, leaving) {
+  if (!ONLINE || !G || !started || G.logged || (res === 'quit' && (G.phase === 'over' || G.t < 0.5))) return;
+  G.logged = true;
+  const e = hex(8), f = store.get('played', false) ? 0 : 1;   // f：その端末で初めての試合（届いたと分かってから「遊んだ」と覚える）
+  const S = G.stats, l = { res, lv: G.lvl + 1, me: G.score[0], cpu: G.score[1], t: +G.t.toFixed(1), ot: G.ot, shots: S.shots[0], smash: S.smash[0], stun: S.stun[0], combo: S.combo[0], scratch: S.scratch[0] };
+  const body = JSON.stringify({ e, f, v: VERSION, l });
   try {
-    og.setTransform(1, 0, 0, 1, 0, 0); og.fillStyle = '#101826'; og.fillRect(0, 0, W, H);
-    const cm = f.cam; if (cm.z > 1.001) { const X = tx(cm.x), Y = ty(cm.y); og.translate(X, Y); og.scale(cm.z, cm.z); og.translate(-X, -Y); }
-    drawTable();
-    f.b.forEach((p, i) => { if (p) drawBall(p[0], p[1], REC.meta[i]); });
-    for (const t of [0, 1]) { const p = f.b[REC.cueIdx[t]]; if (p && f.stun[t] > 0) for (let i = 0; i < 3; i++) { const a = f.t * 6 + i * 2.094; star(tx(p[0]) + Math.cos(a) * 22 * S, ty(p[1]) - 4 * S + Math.sin(a) * 9 * S, 6 * S, '#ffe14d'); } }
-    for (const r of f.rg) { const k = r.k; og.globalAlpha = 1 - k; og.strokeStyle = r.c; og.lineWidth = (1 - k) * 8 * S + 1; og.beginPath(); og.arc(tx(r.x), ty(r.y), (r.r0 + (r.r1 - r.r0) * (1 - (1 - k) ** 3)) * S, 0, 7); og.stroke(); }
-    og.globalAlpha = 1;
-    for (const t of f.tx) { const k = t.k, pop = k < 0.15 ? 0.6 + k / 0.15 * 0.6 : 1.2 - Math.min(0.2, (k - 0.15)); txt(t.s, tx(t.x), ty(t.y) - k * 40 * S, t.size * S * pop, t.c, k > 0.7 ? (1 - k) / 0.3 : 1); }
-    og.setTransform(1, 0, 0, 1, 0, 0);
-    if (f.big) { const b = f.big, sc = b.k < 0.12 ? b.k / 0.12 : 1; txt(b.s, W / 2, ty(P.TH / 2), (b.size * S + 16) * (0.6 + 0.4 * sc), b.c, b.k > 0.75 ? (1 - b.k) / 0.25 : 1); }
-    // 上に題名と点、下にURL（台に重ならないよう帯を敷く）
-    og.fillStyle = '#101826'; og.fillRect(0, 0, W, top - 8); og.fillRect(0, H - bot + 14, W, bot);
-    txt('同時ビリヤード', W / 2, 34, 30, '#fff');
-    txt(`あなた ${f.sc[0]}  −  ${f.sc[1]} CPU`, W / 2, 72, 22, '#ffd23f');
-    txt(SITE.replace('https://', '').replace(/\/$/, ''), W / 2, H - 34, 20, 'rgba(255,255,255,.75)', 1, false);
-  } finally { [cx, W, H, S, OX, OY] = sv; }
+    if (leaving && navigator.sendBeacon) { if (navigator.sendBeacon('/api/play', new Blob([body], { type: 'application/json' })) && f) store.set('played', true); return; }   // 閉じる・切り替える瞬間は、確実に出せる送り方で
+    fetch('/api/play', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).then(r => { if (r.ok && f) store.set('played', true); }).catch(() => { });
+  } catch (err) { }
 }
-function recEnd(og) {
-  const sv = cx; cx = og;
+// 試合の途中でタブを閉じる・ほかのアプリに切り替えたときも1試合として数える（戻って続けても二重には数えない）
+const playLeave = () => playLog('quit', true);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') playLeave(); });
+window.addEventListener('pagehide', playLeave);
+
+// ---------- ランキング（最高連勝。送るのは、なまえ・連勝数・端末番号だけ） ----------
+const RK_NAME = /^[ぁ-ゖァ-ヺー]{1,8}$/;
+const rk = { data: null, per: 'day', busy: false };
+function devId() {   // 端末番号（1人1件のため。ランダムな数字だけ）
+  let d = store.get('dev', '');
+  if (!/^[0-9a-f]{16}$/.test(d)) { d = hex(8); store.set('dev', d); }
+  return d;
+}
+function rkBtn(done) { $('rkGo').disabled = done; $('rkGo').textContent = done ? '登録ずみ' : '登録'; }
+// 結果の画面の登録欄：最高連勝が1以上なら出す（もう登録した最高記録なら「登録ずみ」）
+function rkOverUI() {
+  const on = ONLINE && best >= 1;
+  $('rkBox').classList.toggle('on', on);
+  if (!on) return;
+  const done = store.get('rk_sent', 0) === best;
+  $('rkName').value = store.get('rk_name', ''); rkBtn(done);
+  $('rkMsg').innerHTML = done ? '最高 <b></b> は ランキングに登録ずみ' : '最高 <b></b> を ランキングに登録';
+  $('rkMsg').querySelector('b').textContent = best + '連勝';
+}
+async function rkSubmit() {
+  if (rk.busy || !(best >= 1)) return;
+  const u = $('rkName').value.trim();
+  if (u && !RK_NAME.test(u)) { $('rkMsg').textContent = 'なまえは ひらがな・カタカナ 8文字まで'; return; }
+  const sc = best; store.set('rk_name', u); rk.busy = true; $('rkGo').disabled = true; $('rkMsg').textContent = '送っています…';
   try {
-    og.setTransform(1, 0, 0, 1, 0, 0);
-    const bg = og.createRadialGradient(VW / 2, VH / 2, 40, VW / 2, VH / 2, VH * 0.7); bg.addColorStop(0, '#1fa463'); bg.addColorStop(1, '#0b5530'); og.fillStyle = bg; og.fillRect(0, 0, VW, VH);
-    txt('同時ビリヤード', VW / 2, VH * 0.38, 54, '#fff');
-    txt(best > 0 ? `最高${best}連勝` : 'CPUに挑んだ', VW / 2, VH * 0.5, 44, '#ffd23f');
-    txt(SITE.replace('https://', '').replace(/\/$/, ''), VW / 2, VH * 0.62, 24, '#fff', 1, false);
-  } finally { cx = sv; }
+    const res = await fetch('/api/rank', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ s: sc, u, d: devId(), at: store.get('best_at', 0) }) });   // at：最高記録を出した時刻（今日の一覧に入れるかどうか。前の版で出した記録は 0）
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || res.status);
+    rk.data = j;
+    if (j.id) { const ids = store.get('rk_ids', []); ids.unshift(j.id); store.set('rk_ids', ids.slice(0, 50)); }
+    store.set('rk_sent', sc);   // この最高記録は送った（次に更新するまで「登録ずみ」）
+    const pos = [j.dpos ? `今日 <b>${j.dpos}位</b>` : '', j.pos ? `全期間 <b>${j.pos}位</b>` : ''].filter(Boolean).join('　');
+    $('rkMsg').innerHTML = j.id ? '登録しました！　' + pos : pos ? 'あなたの記録は　' + pos : '100位に 入りませんでした';
+    rkBtn(true);
+  } catch (e) {
+    const m = String(e.message);
+    $('rkMsg').textContent = m === 'invalid' ? 'なまえを 変えてみてください' : m === 'busy' ? '少し待ってから もう一度' : 'つながりませんでした';
+    $('rkGo').disabled = false;
+  }
+  rk.busy = false;
 }
-// 結果画面が出たら裏で動画を作っておく（押してから作ると、スマホの共有がユーザー操作の外になって失敗するため）
-function makeVideo() {
-  const vb = $('bVideo'), clip = REC.best, mime = recMime();
-  if (!clip || !mime) { vb.style.display = 'none'; return; }
-  const tok = REC.token;
-  vb.style.display = ''; vb.disabled = true; vb.textContent = 'ベストショット動画を作っています…';
-  const oc = document.createElement('canvas'); oc.width = VW; oc.height = VH;
-  oc.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
-  document.body.appendChild(oc);
-  const og = oc.getContext('2d'), chunks = [];
-  let rec;
-  try { rec = new MediaRecorder(oc.captureStream(30), { mimeType: mime, videoBitsPerSecond: 2500000 }); } catch (e) { oc.remove(); vb.style.display = 'none'; return; }
-  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-  rec.onstop = () => {
-    oc.remove(); if (tok !== REC.token) return;
-    REC.blob = new Blob(chunks, { type: mime.split(';')[0] }); REC.ext = mime.includes('mp4') ? 'mp4' : 'webm';
-    vb.disabled = false; vb.textContent = isPhone() ? 'ベストショット動画を保存・共有' : 'ベストショット動画を保存';
-  };
-  const fr = clip.frames, t0 = fr[0].t, dur = fr[fr.length - 1].t - t0, END = 1.4, st = performance.now();
-  let i = 0; recDraw(og, fr[0]); rec.start();
-  const iv = setInterval(() => {
-    if (tok !== REC.token) { clearInterval(iv); rec.stop(); return; }
-    const el = (performance.now() - st) / 1000;
-    if (el < dur) { while (i < fr.length - 1 && fr[i + 1].t - t0 <= el) i++; recDraw(og, fr[i]); }
-    else if (el < dur + END) recEnd(og);
-    else { clearInterval(iv); rec.stop(); }
-  }, 1000 / 30);
+async function rkOpen() {
+  $('rank').classList.add('show'); $('rkList').innerHTML = '<p class="empty">読み込み中…</p>';
+  document.querySelectorAll('#rank .tabs button').forEach(b => b.classList.toggle('on', b.dataset.per === rk.per));
+  try { const res = await fetch('/api/rank', { cache: 'no-store' }); if (!res.ok) throw 0; rk.data = await res.json(); } catch (e) { rk.data = null; }
+  rkList();
 }
-function saveVideo() {
-  if (!REC.blob) return;
-  const name = '同時ビリヤード_ベストショット.' + REC.ext, f = new File([REC.blob], name, { type: REC.blob.type });
-  if (isPhone() && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], text: shareText() + '\n' + shareLink() }).catch(() => { }); return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(REC.blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+function rkList() {
+  document.querySelectorAll('#rank .tabs button').forEach(b => b.classList.toggle('on', b.dataset.per === rk.per));
+  const box = $('rkList'); box.innerHTML = '';
+  if (!rk.data || !Array.isArray(rk.data[rk.per])) { box.innerHTML = '<p class="empty">ランキングに つながりませんでした</p>'; return; }
+  const list = rk.data[rk.per], mine = new Set(store.get('rk_ids', []));
+  if (!list.length) { box.innerHTML = '<p class="empty">' + (rk.per === 'day' ? '今日はまだ だれも いません' : 'まだ だれも いません') + '</p>'; return; }
+  list.forEach((r, i) => {
+    const el = document.createElement('div'); el.className = 'e' + (mine.has(r.id) ? ' me' : '') + (i < 3 ? ' top' : '');
+    const n = document.createElement('i'), u = document.createElement('span'), s = document.createElement('b');
+    n.textContent = (i + 1) + '位'; u.textContent = r.u || 'ななし'; s.textContent = r.s + '連勝';
+    el.append(n, u, s); box.append(el);
+  });
 }
 
 // ---------- 共有 ----------
@@ -1043,8 +1079,13 @@ $('bSound').addEventListener('click', () => { audio(); setSound(!sound); });
 $('bGo').addEventListener('click', () => { audio(); $('start').classList.remove('show'); newMatch(); });
 $('bRetry').addEventListener('click', () => { audio(); newMatch(); });
 $('bShare').addEventListener('click', share);
+$('bRank').addEventListener('click', () => rkOpen());
+$('bRank2').addEventListener('click', () => rkOpen());
+$('rank').addEventListener('click', e => { if (e.target === $('rank') || e.target.closest('.x')) $('rank').classList.remove('show'); });
+document.querySelectorAll('#rank .tabs button').forEach(b => b.addEventListener('click', () => { rk.per = b.dataset.per; rkList(); }));
+$('rkGo').addEventListener('click', rkSubmit);
+$('rkName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') rkSubmit(); });
 $('bSave').addEventListener('click', save);
-$('bVideo').addEventListener('click', saveVideo);
 
 // ---------- 起動 ----------
 setSound(sound); fit();
@@ -1052,7 +1093,7 @@ G = newGame(seed, 0); updDots(0); updDots(1); updHud();
 if (!store.get('seen', 0)) $('help').classList.add('show');
 else { $('sBest').textContent = best > 0 ? '最高 ' + best + '連勝' : ''; $('start').classList.add('show'); }
 requestAnimationFrame(t => { last = t; fit(); requestAnimationFrame(loop); });
-window.__G = { get G() { return G; }, REC, P, IN, shoot, newMatch, get streak() { return streak; }, set streak(v) { streak = v; } };
+window.__G = { get G() { return G; }, P, IN, shoot, newMatch, get streak() { return streak; }, set streak(v) { streak = v; } };
 </script>
 </body>
 </html>
