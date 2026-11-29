@@ -99,9 +99,9 @@ button{font-family:inherit;cursor:pointer}
   <button class="x" aria-label="閉じる">×</button>
   <h2 style="text-align:center">遊び方</h2>
   <div class="step"><svg viewBox="0 0 64 64"><line x1="32" y1="14" x2="32" y2="4" stroke="#ffd23f" stroke-width="3" stroke-dasharray="4 3"/><circle cx="32" cy="22" r="9" fill="#fff" stroke="#2f86ff" stroke-width="3"/><line x1="32" y1="34" x2="32" y2="56" stroke="#b07a3a" stroke-width="5" stroke-linecap="round"/><path d="M24 50l8 8 8-8" fill="none" stroke="#2f86ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <p><b>引っぱって、離す</b><br>引いた反対へ白球が飛ぶ</p></div>
+    <p><b>引っぱって、離す</b><br>引いた向きと反対へ白球が飛ぶ</p></div>
   <div class="step"><svg viewBox="0 0 64 64"><circle cx="46" cy="46" r="13" fill="#1a1f2b"/><circle cx="22" cy="22" r="10" fill="#2f86ff"/><path d="M30 30l9 9" stroke="#2f86ff" stroke-width="3" stroke-dasharray="3 3"/></svg>
-    <p><b style="color:#2f86ff">青い球</b>を<b>5個</b>落としたら勝ち<br>CPUは赤い球をねらう</p></div>
+    <p><b style="color:#2f86ff">青い球</b>を<b>先に5個</b>落としたら勝ち<br>CPUは赤い球をねらう</p></div>
   <div class="step"><svg viewBox="0 0 64 64"><circle cx="20" cy="40" r="8" fill="#fff" stroke="#2f86ff" stroke-width="3"/><circle cx="44" cy="24" r="8" fill="#fff" stroke="#e23b2e" stroke-width="3"/><path d="M8 8l6 6M56 56l-6-6M8 56l6-6M56 8l-6 6" stroke="#ffd23f" stroke-width="3" stroke-linecap="round"/></svg>
     <p><b>順番なし！</b><br>CPUと同時に、何度でも突ける</p></div>
   <button class="big" id="bHelpGo">あそぶ</button>
@@ -111,12 +111,12 @@ button{font-family:inherit;cursor:pointer}
   <p>60秒たったら落とした数が多いほうの勝ち。同じなら延長で、次に落とした色が勝ちです。</p>
   <h3>操作</h3>
   <p>画面のどこかを押して、突きたい方向と<b>逆へ引っぱって離す</b>と、手前の白球（青い輪）を突きます。長く引くほど強く突けます。引いた指を元の位置へ戻すと取り消せます。</p>
-  <p><b>スマッシュ</b>：いっぱいまで引いたまま少し待つとキューが光ります。そのまま離すと、ものすごい速さで突けます。そのぶん次に突けるまで長く待ちます。</p>
+  <p><b>スマッシュ</b>：いっぱいまで引いたまま少し待つとキューが光ります。そのまま離すと、ものすごい速さで突けます。そのぶん、次に突けるまでの待ち時間が長くなります。</p>
   <h3>コツ</h3>
-  <p>強く突くほど、次に突けるまでの待ち時間が長くなります（白球のまわりの輪がたまるまで）。自分の白球を落とすと、戻るまで突けません。</p>
+  <p>次に突けるのは、白球のまわりの輪がたまってからです。強く突くほど、この待ち時間が長くなります。自分の白球を落とすと、白球が戻るまで突けません。</p>
   <p><b>連続IN</b>：自分の色を3秒以内に続けて落とすと、待ち時間なしですぐ突けます。</p>
   <p><b>白球アタック</b>：自分の白球を相手の白球に強く当てると、相手はしばらくしびれて突けません。スマッシュで当てると長くしびれます。CPUもねらってくるので、「！」が出たら逃げましょう。</p>
-  <p>CPUはキューを構えてから突きます。狙われている球を先に弾き飛ばすと邪魔できます。連勝するとCPUが強くなります。</p>
+  <p>CPUはキューを構えてから突きます。CPUが狙っている球を先に弾き飛ばすと邪魔できます。連勝するとCPUが強くなります。</p>
   </details>
   <div class="ver">同時ビリヤード｜ver. 0.2.1</div>
 </div></div>
@@ -751,7 +751,7 @@ function handleEvents() {
         FX.texts.push({ s: 'ドーン！', x: clamp(e.x, 90, P.TW - 90), y: clamp(e.y - 40, 60, P.TH - 60), size: e.smash ? 50 : 40, c: '#ffe14d', t: 0, life: 0.9 });
         FX.texts.push({ s: e.team === 0 ? 'しびれた！' : 'CPUがしびれた！', x: vi.x, y: vi.y, follow: vi, dy: 46, size: 22, c: '#fff', t: 0, life: 1.1 });
         if (e.team === 1) { G.ai.aiming = false; G.ai.plan = null; }
-        if (e.team === 0 && !TIP.done.stun) { tipDone('stun'); FX.texts.push({ s: 'あなたも相手の白球に当てればしびれさせられる', x: P.TW / 2, y: P.TH / 2, size: 15, c: '#fff', t: 0, life: 2.6 }); }
+        if (e.team === 0 && !TIP.done.stun) { tipDone('stun'); FX.texts.push({ s: 'あなたも白球を相手の白球に当てれば、しびれさせられる', x: P.TW / 2, y: P.TH / 2, size: 14, c: '#fff', t: 0, life: 2.6 }); }
         break;
       }
       case 'pocket': {
