@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>同時ビリヤード</title>
-<meta name="description" content="順番なしでCPUと同時に突き合うビリヤード">
+<meta name="description" content="手番なしでCPUと同時に撃てるビリヤード。自分の色の球を先に5個落とせば勝ち">
+<meta property="og:type" content="website">
+<meta property="og:title" content="同時ビリヤード">
+<meta property="og:description" content="手番なしでCPUと同時に撃てるビリヤード 自分の色の球を先に5個落とせば勝ち">
+<meta property="og:url" content="https://doji-billiards.watasuru.com/">
+<meta property="og:image" content="https://doji-billiards.watasuru.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#101826">
 <style>
 :root{--bg:#101826;--ink:#f4f6fb;--sub:#a9b4cc;--you:#2f86ff;--cpu:#ff4b3e;--acc:#ffd23f;--card:#ffffff;--cardink:#1b2233;
@@ -118,7 +124,7 @@ button{font-family:inherit;cursor:pointer}
   <p><b>白球アタック</b>：自分の白球を相手の白球に強く当てると、相手はしばらくしびれて突けません。スマッシュで当てると長くしびれます。CPUもねらってくるので、「！」が出たら逃げましょう。</p>
   <p>CPUはキューを構えてから突きます。CPUが狙っている球を先に弾き飛ばすと邪魔できます。連勝するとCPUが強くなります。</p>
   </details>
-  <div class="ver">同時ビリヤード｜ver. 0.2.1</div>
+  <div class="ver">同時ビリヤード｜ver. 0.2.2</div>
 </div></div>
 
 <div class="ov" id="pause"><div class="card">
@@ -133,6 +139,7 @@ button{font-family:inherit;cursor:pointer}
   <p id="rNum"></p>
   <p id="rBest"></p>
   <button class="big" id="bRetry">もう一回</button>
+  <button class="sub" id="bVideo" style="display:none">ベストショット動画</button>
   <div class="row">
     <button class="ib" id="bShare" aria-label="X で共有"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.3L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z" transform="scale(.86) translate(2 2)"/></svg></button>
     <button class="ib" id="bSave" aria-label="画像を保存／共有" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button>
@@ -157,12 +164,12 @@ const P = {
   scratchT: 1.4,                       // 白球を落としたとき戻るまで
   spawnY: 150,                         // 白球の初期位置（自陣の端から）
   // CPU（lv は連勝数）
-  aiErr0: 0.1, aiErrK: 0.8, aiErrMin: 0.014,     // 狙いのぶれ（ラジアン）
-  aiThink0: 1.7, aiThinkK: 0.86, aiThinkMin: 0.42, // 構えてから突くまで
+  aiErr0: 0.15, aiErrK: 0.75, aiErrMin: 0.014,     // 狙いのぶれ（ラジアン）
+  aiThink0: 2.2, aiThinkK: 0.825, aiThinkMin: 0.42, // 構えてから突くまで
   aiCutMax: 1.2, aiPowK: 1.3, aiWaitV: 260,         // 薄く当てる限界・強さの余裕・待つ速さ
   aiBreak: [0.12, 0.45],                            // ブレイクの遅れ
-  aiSmash0: 0.15, aiSmashK: 0.05, aiSmashMax: 0.6,  // 強い突きのときにスマッシュを使う割合
-  aiAtk0: 0.08, aiAtkK: 0.03, aiAtkMax: 0.35, aiAtkRange: 380, // 白球アタックを選ぶ割合と届く距離
+  aiSmash0: -0.07, aiSmashK: 0.08, aiSmashMax: 0.6,  // 強い突きのときにスマッシュを使う割合（Lv1 は使わない）
+  aiAtk0: -0.04, aiAtkK: 0.045, aiAtkMax: 0.35, aiAtkRange: 380, // 白球アタックを選ぶ割合と届く距離（Lv1 は使わない）
   // 溜めスマッシュ
   smashHold: 0.4, smashMul: 1.4, smashCd: 2.0, smashT: 0.8, // 最大で保つ秒・速さの倍率・待ち時間の倍率・スマッシュ扱いの秒
   // 連続IN
@@ -402,7 +409,7 @@ function predict(G, team, dx, dy) {
 
 // ================= 表示・入力・音 =================
 const $ = id => document.getElementById(id);
-const cv = $('cv'), cx = cv.getContext('2d');
+const cv = $('cv'); let cx = cv.getContext('2d');   // ベストショット動画を描くときだけ差し替える
 const RAIL = 30;
 let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
 const store = {
@@ -750,14 +757,14 @@ function handleEvents() {
         const vi = G.cue[e.team];
         FX.texts.push({ s: 'ドーン！', x: clamp(e.x, 90, P.TW - 90), y: clamp(e.y - 40, 60, P.TH - 60), size: e.smash ? 50 : 40, c: '#ffe14d', t: 0, life: 0.9 });
         FX.texts.push({ s: e.team === 0 ? 'しびれた！' : 'CPUがしびれた！', x: vi.x, y: vi.y, follow: vi, dy: 46, size: 22, c: '#fff', t: 0, life: 1.1 });
-        if (e.team === 1) { G.ai.aiming = false; G.ai.plan = null; }
+        if (e.team === 1) { G.ai.aiming = false; G.ai.plan = null; recMark(e.smash ? 3 : 2); }
         if (e.team === 0 && !TIP.done.stun) { tipDone('stun'); FX.texts.push({ s: 'あなたも白球を相手の白球に当てれば、しびれさせられる', x: P.TW / 2, y: P.TH / 2, size: 14, c: '#fff', t: 0, life: 2.6 }); }
         break;
       }
       case 'pocket': {
         const b = { kind: e.kind, team: e.team }; FX.falls.push({ x: e.x, y: e.y, px: e.px, py: e.py, b, t: 0 });
         if (e.kind === 'cue') { SFX.scratch(); FX.texts.push({ s: e.team === 0 ? '白球が落ちた！' : 'CPUの白球が落ちた！', x: clamp(e.px, 90, P.TW - 90), y: clamp(e.py, 60, P.TH - 60), size: 22, c: '#fff', t: 0, life: 1 }); break; }
-        SFX.pocket(); if (e.team === 0) SFX.mine();
+        SFX.pocket(); if (e.team === 0) { SFX.mine(); recMark(1 + (e.combo >= 2 ? e.combo : 0) + (G.winner === 0 ? 3 : 0) + (FX.slowOn ? 1 : 0)); }
         const c = e.team === 0 ? COL.you : COL.cpu;
         FX.rings.push({ x: e.px, y: e.py, r0: 10, r1: 70, c, t: 0, life: 0.45 }); FX.rings.push({ x: e.px, y: e.py, r0: 5, r1: 40, c: '#fff', t: 0, life: 0.3 });
         sparks(e.px, e.py, 10, c, 500);
@@ -789,7 +796,7 @@ function updHud() {
 // ---------- 進行 ----------
 function newMatch() {
   seed = (seed * 1664525 + 1013904223) >>> 0;
-  G = newGame(seed, streak); lastBeep = 4;
+  G = newGame(seed, streak); lastBeep = 4; recReset(); $('bVideo').style.display = 'none';
   FX.parts = []; FX.rings = []; FX.texts = []; FX.falls = []; FX.big = null; FX.aiAng = null; FX.flash = 0;
   FX.trail = {}; FX.cam.z = 1; FX.ts = 1; FX.slowHold = 0; FX.slowOn = false; IN.hold = 0; IN.charged = false;
   ['dots0', 'dots1'].forEach(id => $(id).innerHTML = ''); updDots(0); updDots(1); updHud();
@@ -819,6 +826,7 @@ function showResult() {
   $('rBest').textContent = '最高 ' + best + '連勝';
   $('bSave').disabled = true; cardBlob = null; makeCard(r);
   $('result').classList.add('show');
+  if (REC.cand) recCommit(); makeVideo();
 }
 function togglePause(on) {
   if (!G || G.phase === 'over') return;
@@ -860,7 +868,7 @@ function loop(now) {
       updSlow(dt);
       step(G, dt * FX.ts);
       if (pc === 'count' && G.phase === 'count') { const n = Math.ceil(G.count / (P.countT / 3)); if (n < lastBeep) { lastBeep = n; SFX.beep(false); } }
-      handleEvents(); updHud();
+      handleEvents(); updHud(); if (started) recFrame(dt);
       if (G.phase === 'over' && overT > 0) { overT -= dt; if (overT <= 0) showResult(); }
     }
     render(paused ? 0 : dt);
@@ -868,12 +876,113 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// ---------- ベストショット（場面を記録しておき、結果画面で動画にする） ----------
+// 毎コマ球の位置と文字を覚えておく。見せ場（自分の球が入る・連続IN・決着・白球アタック）が起きたら
+// その前 REC_PRE 秒〜後 REC_POST 秒を候補にし、点の一番高い場面を残す
+const REC = { t: 0, buf: [], cand: null, best: null, blob: null, ext: '', token: 0, meta: [], cueIdx: [] };
+const REC_PRE = 2.2, REC_POST = 1.3, REC_MAX = 6, VW = 540, VH = 960;
+function recReset() {
+  REC.t = 0; REC.buf = []; REC.cand = null; REC.best = null; REC.blob = null; REC.token++;
+  REC.meta = G.balls.map(b => ({ kind: b.kind, team: b.team })); REC.cueIdx = [0, 1].map(t => G.balls.indexOf(G.cue[t]));
+}
+function recFrame(dt) {
+  if (G.phase === 'count' || (G.phase === 'over' && overT <= 0)) return;
+  REC.t += dt;
+  const f = { t: REC.t, b: G.balls.map(b => b.alive ? [b.x, b.y] : null),
+    tx: FX.texts.map(t => ({ s: t.s, x: t.x, y: t.y, size: t.size, c: t.c, k: t.t / t.life })),
+    rg: FX.rings.map(r => ({ x: r.x, y: r.y, r0: r.r0, r1: r.r1, c: r.c, k: r.t / r.life })),
+    big: FX.big ? { s: FX.big.s, size: FX.big.size, c: FX.big.c, k: FX.big.t / FX.big.life } : null,
+    cam: { x: FX.cam.x, y: FX.cam.y, z: FX.cam.z }, sc: G.score.slice(), stun: G.stun.slice() };
+  REC.buf.push(f); while (REC.buf.length && REC.buf[0].t < REC.t - REC_PRE) REC.buf.shift();
+  const c = REC.cand;
+  if (c) { c.frames.push(f); if (REC.t >= c.until || REC.t - c.frames[0].t > REC_MAX) recCommit(); }
+}
+function recMark(v) {
+  const c = REC.cand;
+  if (c) { c.val += v; c.until = Math.max(c.until, REC.t + REC_POST); return; }   // 続けて起きた見せ場は1本にまとめて点を足す
+  REC.cand = { val: v, until: REC.t + REC_POST, frames: REC.buf.slice() };
+}
+function recCommit() { const c = REC.cand; REC.cand = null; if (c && c.frames.length > 5 && (!REC.best || c.val >= REC.best.val)) REC.best = c; }
+function recMime() {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+  for (const m of ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) { } }
+  return null;
+}
+// 記録した1コマを、動画用のキャンバスに描く（描画の関数をそのまま使うため、描く間だけ画面の変数を差し替える）
+function recDraw(og, f) {
+  const sv = [cx, W, H, S, OX, OY];
+  cx = og; W = VW; H = VH;
+  const top = 96, bot = 70, RW = P.TW + RAIL * 2, RH = P.TH + RAIL * 2;
+  S = Math.min((W - 24) / RW, (H - top - bot) / RH); OX = (W - RW * S) / 2 + RAIL * S; OY = top + ((H - top - bot) - RH * S) / 2 + RAIL * S;
+  try {
+    og.setTransform(1, 0, 0, 1, 0, 0); og.fillStyle = '#101826'; og.fillRect(0, 0, W, H);
+    const cm = f.cam; if (cm.z > 1.001) { const X = tx(cm.x), Y = ty(cm.y); og.translate(X, Y); og.scale(cm.z, cm.z); og.translate(-X, -Y); }
+    drawTable();
+    f.b.forEach((p, i) => { if (p) drawBall(p[0], p[1], REC.meta[i]); });
+    for (const t of [0, 1]) { const p = f.b[REC.cueIdx[t]]; if (p && f.stun[t] > 0) for (let i = 0; i < 3; i++) { const a = f.t * 6 + i * 2.094; star(tx(p[0]) + Math.cos(a) * 22 * S, ty(p[1]) - 4 * S + Math.sin(a) * 9 * S, 6 * S, '#ffe14d'); } }
+    for (const r of f.rg) { const k = r.k; og.globalAlpha = 1 - k; og.strokeStyle = r.c; og.lineWidth = (1 - k) * 8 * S + 1; og.beginPath(); og.arc(tx(r.x), ty(r.y), (r.r0 + (r.r1 - r.r0) * (1 - (1 - k) ** 3)) * S, 0, 7); og.stroke(); }
+    og.globalAlpha = 1;
+    for (const t of f.tx) { const k = t.k, pop = k < 0.15 ? 0.6 + k / 0.15 * 0.6 : 1.2 - Math.min(0.2, (k - 0.15)); txt(t.s, tx(t.x), ty(t.y) - k * 40 * S, t.size * S * pop, t.c, k > 0.7 ? (1 - k) / 0.3 : 1); }
+    og.setTransform(1, 0, 0, 1, 0, 0);
+    if (f.big) { const b = f.big, sc = b.k < 0.12 ? b.k / 0.12 : 1; txt(b.s, W / 2, ty(P.TH / 2), (b.size * S + 16) * (0.6 + 0.4 * sc), b.c, b.k > 0.75 ? (1 - b.k) / 0.25 : 1); }
+    // 上に題名と点、下にURL（台に重ならないよう帯を敷く）
+    og.fillStyle = '#101826'; og.fillRect(0, 0, W, top - 8); og.fillRect(0, H - bot + 14, W, bot);
+    txt('同時ビリヤード', W / 2, 34, 30, '#fff');
+    txt(`あなた ${f.sc[0]}  −  ${f.sc[1]} CPU`, W / 2, 72, 22, '#ffd23f');
+    txt(SITE.replace('https://', '').replace(/\/$/, ''), W / 2, H - 34, 20, 'rgba(255,255,255,.75)', 1, false);
+  } finally { [cx, W, H, S, OX, OY] = sv; }
+}
+function recEnd(og) {
+  const sv = cx; cx = og;
+  try {
+    og.setTransform(1, 0, 0, 1, 0, 0);
+    const bg = og.createRadialGradient(VW / 2, VH / 2, 40, VW / 2, VH / 2, VH * 0.7); bg.addColorStop(0, '#1fa463'); bg.addColorStop(1, '#0b5530'); og.fillStyle = bg; og.fillRect(0, 0, VW, VH);
+    txt('同時ビリヤード', VW / 2, VH * 0.38, 54, '#fff');
+    txt(best > 0 ? `最高${best}連勝` : 'CPUに挑んだ', VW / 2, VH * 0.5, 44, '#ffd23f');
+    txt(SITE.replace('https://', '').replace(/\/$/, ''), VW / 2, VH * 0.62, 24, '#fff', 1, false);
+  } finally { cx = sv; }
+}
+// 結果画面が出たら裏で動画を作っておく（押してから作ると、スマホの共有がユーザー操作の外になって失敗するため）
+function makeVideo() {
+  const vb = $('bVideo'), clip = REC.best, mime = recMime();
+  if (!clip || !mime) { vb.style.display = 'none'; return; }
+  const tok = REC.token;
+  vb.style.display = ''; vb.disabled = true; vb.textContent = 'ベストショット動画を作っています…';
+  const oc = document.createElement('canvas'); oc.width = VW; oc.height = VH;
+  oc.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+  document.body.appendChild(oc);
+  const og = oc.getContext('2d'), chunks = [];
+  let rec;
+  try { rec = new MediaRecorder(oc.captureStream(30), { mimeType: mime, videoBitsPerSecond: 2500000 }); } catch (e) { oc.remove(); vb.style.display = 'none'; return; }
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    oc.remove(); if (tok !== REC.token) return;
+    REC.blob = new Blob(chunks, { type: mime.split(';')[0] }); REC.ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    vb.disabled = false; vb.textContent = isPhone() ? 'ベストショット動画を保存・共有' : 'ベストショット動画を保存';
+  };
+  const fr = clip.frames, t0 = fr[0].t, dur = fr[fr.length - 1].t - t0, END = 1.4, st = performance.now();
+  let i = 0; recDraw(og, fr[0]); rec.start();
+  const iv = setInterval(() => {
+    if (tok !== REC.token) { clearInterval(iv); rec.stop(); return; }
+    const el = (performance.now() - st) / 1000;
+    if (el < dur) { while (i < fr.length - 1 && fr[i + 1].t - t0 <= el) i++; recDraw(og, fr[i]); }
+    else if (el < dur + END) recEnd(og);
+    else { clearInterval(iv); rec.stop(); }
+  }, 1000 / 30);
+}
+function saveVideo() {
+  if (!REC.blob) return;
+  const name = '同時ビリヤード_ベストショット.' + REC.ext, f = new File([REC.blob], name, { type: REC.blob.type });
+  if (isPhone() && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], text: shareText() + '\n' + shareLink() }).catch(() => { }); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(REC.blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
 // ---------- 共有 ----------
 let cardBlob = null;
-function shareLink() { return location.origin + location.pathname; }
+const SITE = 'https://doji-billiards.watasuru.com/';
+function shareLink() { return SITE; }
 function shareText() {
-  const r = lastResult;
-  return r.win ? `同時ビリヤード\n「${titleOf(r.streak)}」\n${r.streak}連勝！（最高${best}連勝）\n\n#同時ビリヤード` : `同時ビリヤード\n最高${best}連勝\n\n#同時ビリヤード`;
+  return (best > 0 ? `同時ビリヤードで最高${best}連勝した` : '同時ビリヤードでCPUに挑んだ') + '\n\n#同時ビリヤード';
 }
 function makeCard(r) {
   const c = document.createElement('canvas'); c.width = 1200; c.height = 630; const g = c.getContext('2d');
@@ -886,7 +995,7 @@ function makeCard(r) {
   g.font = `800 52px ${ff}`; g.fillText('同時ビリヤード', 90, 140);
   g.font = `900 92px ${ff}`; g.fillStyle = '#ffd23f'; g.fillText(r.win ? `「${titleOf(r.streak)}」` : `最高${best}連勝`, 70, 290);
   g.font = `800 64px ${ff}`; g.fillStyle = '#fff'; g.fillText(r.win ? `${r.streak}連勝！` : `${r.score[0]} − ${r.score[1]}`, 90, 400);
-  g.font = `700 34px ${ff}`; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText('順番なしでCPUと同時に突き合う', 90, 470);
+  g.font = `700 34px ${ff}`; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText('手番なしでCPUと同時に撃てるビリヤード', 90, 470);
   c.toBlob(b => { cardBlob = b; $('bSave').disabled = false; }, 'image/png');
 }
 const isPhone = () => matchMedia('(pointer:coarse)').matches;
@@ -903,7 +1012,7 @@ function share() {
   openX();
 }
 function openX() {
-  const u = 'https://x.com/intent/tweet?text=' + encodeURIComponent(shareText()) + '&url=' + encodeURIComponent(shareLink());
+  const u = 'https://x.com/intent/tweet?text=' + encodeURIComponent(shareText() + '\n' + shareLink());
   try {
     if (!cardBlob) throw 0;
     navigator.clipboard.write([new ClipboardItem({ 'image/png': cardBlob })]).then(() => toast('画像をコピーしました。貼り付けてください'), () => toast('画像は保存して添付してください'));
@@ -935,6 +1044,7 @@ $('bGo').addEventListener('click', () => { audio(); $('start').classList.remove(
 $('bRetry').addEventListener('click', () => { audio(); newMatch(); });
 $('bShare').addEventListener('click', share);
 $('bSave').addEventListener('click', save);
+$('bVideo').addEventListener('click', saveVideo);
 
 // ---------- 起動 ----------
 setSound(sound); fit();
@@ -942,7 +1052,7 @@ G = newGame(seed, 0); updDots(0); updDots(1); updHud();
 if (!store.get('seen', 0)) $('help').classList.add('show');
 else { $('sBest').textContent = best > 0 ? '最高 ' + best + '連勝' : ''; $('start').classList.add('show'); }
 requestAnimationFrame(t => { last = t; fit(); requestAnimationFrame(loop); });
-window.__G = { get G() { return G; }, P, IN, shoot, newMatch, get streak() { return streak; }, set streak(v) { streak = v; } };
+window.__G = { get G() { return G; }, REC, P, IN, shoot, newMatch, get streak() { return streak; }, set streak(v) { streak = v; } };
 </script>
 </body>
 </html>
