@@ -6,4 +6,5 @@
 - 技：スマッシュ／連続IN（3秒以内に続けて落とすと待ち時間なし）／白球アタック（相手の白球に強く当てるとしびれる）
 - `index.html` で動く（エンジンなし・Canvas・Web Audio）。効果音はその場で合成する（素材ファイルなし）
 - `worker.js`：最高連勝ランキング（`/api/rank`）と試合数の集計（`/api/play`）、集計ページ（`/stats`、合言葉は Cloudflare の Secret `ADMIN_KEY`）
+- 結果画面：リプレイ（早回し）と共有動画（決着リプレイ、MediaRecorder で端末の中で作る）。試合中は REC に毎コマ記録している
 - 計算部分は `/*SIM-START*/`〜`/*SIM-END*/`（DOM を使わないので Node で自動対戦できる）
