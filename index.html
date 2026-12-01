@@ -1653,7 +1653,10 @@ const SITE = 'https://doji-billiards.watasuru.com/';
 function shareLink() { return SITE; }
 function shareText() {
   const t = lastResult && lastResult.title ? `二つ名「${lastResult.title.name}」\n` : '';
-  return (best > 1 ? `同時ビリヤードで Lv.${best} に到達した` : '同時ビリヤードでCPUに挑んだ') + '\n' + t + '\n#同時ビリヤード';
+  // 試合のひとこと：妨害（白球アタック＋手玉落とし）の回数と、落とした数（絵文字を2つ）
+  const r = lastResult, n = r ? r.st.stun[0] + r.st.ko[0] : 0, m = r ? r.score[0] : 0;
+  const one = !r ? '' : n > 0 ? `CPUを${n}回妨害して、${m}個落とした💥\n` : m > 0 ? `CPUと同時に突きまくって、${m}個落とした💥\n` : '';
+  return (best > 1 ? `同時ビリヤードで Lv.${best} に到達🎱` : '同時ビリヤードでCPUに挑んだ🎱') + '\n' + one + t + '#同時ビリヤード';
 }
 // 共有画像（1200×630）：左に二つ名と記録、右に試合が終わった瞬間の台。左下は X がドメイン名を重ねるので何も置かない
 function makeCard(r) {
