@@ -69,6 +69,7 @@ button{font-family:inherit;cursor:pointer}
 #rWhy{font-size:12.5px;color:#8a93a8;margin:0 0 4px}
 #rNum{font-size:15px;color:#4a5370}
 #rBest{font-size:13px;color:#8a93a8}
+#bRetryCp:empty,#bGoCp:empty{display:none}
 #rkHint{font-size:13px;color:#2f6fd6;font-weight:700;margin:2px 0 0}#rkHint:empty{display:none}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(20,26,40,.92);color:#fff;padding:9px 14px;border-radius:10px;
   font-size:13px;z-index:9;display:none;max-width:90%}
@@ -123,6 +124,7 @@ body.rv .hud{visibility:hidden}
   <p class="lead">順番なし。CPUと同時に突き合う。</p>
   <p id="sBest" style="color:#8a93a8;font-size:13px"></p>
   <button class="big" id="bGo">あそぶ</button>
+  <button class="sub" id="bGoCp"></button>
   <button class="sub" id="bRank">ランキング</button>
 </div></div>
 
@@ -154,10 +156,10 @@ body.rv .hud{visibility:hidden}
   <p><b>手玉落とし</b>：自分の白球を相手の白球に当てて、相手の白球をポケットに落とすと、自分に1点入ります。</p>
   <p>CPUはキューを構えてから突きます。CPUが狙っている球を先に弾き飛ばすと邪魔できます。</p>
   <h3>レベル</h3>
-  <p>勝つとCPUのレベルが上がります。<b>5個落として勝つと＋2</b>、時間切れの判定や延長での勝ちは＋1。負けると Lv.1 からやり直しです。とちゅうで閉じても、次はそのレベルから続きます。</p>
+  <p>勝つとCPUのレベルが上がります。<b>5個落として勝つと＋2</b>、時間切れの判定や延長での勝ちは＋1。負けると Lv.1 から、または到達した10レベルごとの区切り（Lv.10・20…）から選んでやり直せます。Lv.100 のCPUは最強です。とちゅうで閉じても、次はそのレベルから続きます。</p>
   <p>負けたときに到達したレベルが自己ベストなら、ランキングに登録できます。</p>
   </details>
-  <div class="ver">同時ビリヤード｜ver. 0.6.1</div>
+  <div class="ver">同時ビリヤード｜ver. 0.6.2</div>
 </div></div>
 
 <div class="ov" id="pause"><div class="card">
@@ -174,6 +176,7 @@ body.rv .hud{visibility:hidden}
   <p id="rBest"></p>
   <p id="rkHint"></p>
   <button class="big" id="bRetry">もう一回</button>
+  <button class="sub" id="bRetryCp"></button>
   <div class="row2"><button class="sub" id="bReplay">リプレイを見る</button><button class="sub" id="bVideo">動画にする</button></div>
   <div id="vidBox"><canvas id="vidCv"></canvas><video id="vidEl" playsinline loop controls></video><p id="vidMsg"></p></div>
   <div id="rkBox">
@@ -210,10 +213,10 @@ const P = {
   scratchT: 1.4,                       // 白球を落としたとき戻るまで
   spawnY: 150,                         // 白球の初期位置（自陣の端から）
   // CPU（lv はレベル。0 が Lv1）
-  aiErr0: 0.15, aiErrK: 0.75, aiErrMin: 0.014,     // 狙いのぶれ（ラジアン）
-  aiThink0: 2.2, aiThinkK: 0.825, aiThinkMin: 0.42, // 構えてから突くまで
+  aiErr0: 0.15, aiErrK: 0.75, aiErrMin: 0.003,     // 狙いのぶれ（ラジアン）。Lv100 で一番小さくなる
+  aiThink0: 2.2, aiThinkK: 0.825, aiThinkMin: 0.1, // 構えてから突くまで。Lv100 で一番短くなる
   aiCutMax: 1.2, aiPowK: 1.3, aiWaitV: 260,         // 薄く当てる限界・強さの余裕・待つ速さ
-  aiLvEasy: -3, aiLv0: 0.2, aiLvTo: 16, aiLvAfter: 0.15, // 強さの上がり方：Lv1 はとても弱い（aiLvEasy）。Lv2 から上がり、Lv17 で 1、その先は1つごとに 0.15
+  aiLvEasy: -3, aiLv0: 0.2, aiLvTo: 16, aiLvAfter: 0.17, aiLvMax: 99, aiCdTop: 0.35, aiPowTop: 0.8, aiSeeMax: 60, aiSeeStep: 2, aiSeeWait: 0.3, // Lv17→Lv100 で、CPU の待ち時間を 1 → aiCdTop 倍、突く強さの余裕を 1 → 1+aiPowTop 倍、強さのぶれも小さく。上の方では、突く前に角度と強さを試して入る突き方を選ぶ（1回の突きで試すのは aiSeeMax 回まで、1コマに aiSeeStep 回ずつ。構え終わっても探し終わらなければ aiSeeWait 秒まで待つ） 強さの上がり方：Lv1 はとても弱い（aiLvEasy）。Lv2 から上がり、Lv17 で 1、その先は1つごとに 0.17。Lv100（aiLvMax）で最強、その先は同じ
   aiBreak: [0.12, 0.45],                            // ブレイクの遅れ
   aiSmash0: -0.07, aiSmashK: 0.08, aiSmashMax: 0.6,  // 強い突きのときにスマッシュを使う割合（強さ aiLv が 0.9 を超える Lv9 ごろから使う）
   aiAtk0: -0.04, aiAtkK: 0.045, aiAtkMax: 0.35, aiAtkRange: 380, // 白球アタックを選ぶ割合と届く距離（Lv9 ごろから使う）
@@ -382,7 +385,8 @@ function step(G, dt, ai = [1]) {
 }
 // ---- CPU ----
 // レベル（0 始まり）→ 強さ（小数あり）。勝つと1〜2ずつ上がるので、ゆるやかに
-function aiLv(lvl) { return lvl <= 0 ? P.aiLvEasy : lvl <= P.aiLvTo ? P.aiLv0 + (1 - P.aiLv0) * lvl / P.aiLvTo : 1 + (lvl - P.aiLvTo) * P.aiLvAfter; }
+function aiLv(lvl) { lvl = Math.min(lvl, P.aiLvMax); return lvl <= 0 ? P.aiLvEasy : lvl <= P.aiLvTo ? P.aiLv0 + (1 - P.aiLv0) * lvl / P.aiLvTo : 1 + (lvl - P.aiLvTo) * P.aiLvAfter; }
+function aiTop(lvl) { return clamp((Math.min(lvl, P.aiLvMax) - P.aiLvTo) / (P.aiLvMax - P.aiLvTo), 0, 1); }   // 上の方（Lv17〜100）での強さ 0〜1
 function aiErr(lvl) { return Math.max(P.aiErrMin, P.aiErr0 * Math.pow(P.aiErrK, aiLv(lvl))); }
 function aiThinkT(lvl) { return Math.max(P.aiThinkMin, P.aiThink0 * Math.pow(P.aiThinkK, aiLv(lvl))); }
 function segClear(G, x1, y1, x2, y2, skip) {
@@ -394,7 +398,7 @@ function segClear(G, x1, y1, x2, y2, skip) {
   }
   return true;
 }
-function aiPlan(G, team) {
+function aiPlan(G, team, all = null) {   // all に配列を渡すと、入る道のある突き方を全部そこに入れる
   const c = G.cue[team]; if (!c.alive) return null;
   let best = null;
   for (const b of G.balls) {
@@ -407,9 +411,11 @@ function aiPlan(G, team) {
       const cs = ax * px + ay * py, cut = Math.acos(clamp(cs, -1, 1)); if (cut > P.aiCutMax) continue;
       if (!segClear(G, c.x, c.y, gx, gy, [c, b]) || !segClear(G, b.x, b.y, p.x, p.y, [b, c])) continue;
       const sc = cs * cs * 1000 / (d1 + d2 * 1.6 + 120);
-      if (best && sc <= best.sc) continue;
-      const vo = Math.sqrt(2 * P.fric * d2 * P.aiPowK) + 60, vc = vo / Math.max(0.25, cs), v0 = Math.sqrt(vc * vc + 2 * P.fric * d1 * P.aiPowK);
-      best = { sc, dx: ax, dy: ay, pow: clamp((v0 - P.vMin) / (P.vMax - P.vMin), 0.12, 1), tx: b.x, ty: b.y, px: p.x, py: p.y, gx, gy };
+      if (best && sc <= best.sc && !all) continue;
+      const pk = P.aiPowK * (team === 1 ? 1 + P.aiPowTop * aiTop(G.lvl) : 1), vo = Math.sqrt(2 * P.fric * d2 * pk) + 60, vc = vo / Math.max(0.25, cs), v0 = Math.sqrt(vc * vc + 2 * P.fric * d1 * pk);
+      const o = { sc, dx: ax, dy: ay, pow: clamp((v0 - P.vMin) / (P.vMax - P.vMin), 0.12, 1), tx: b.x, ty: b.y, px: p.x, py: p.y, gx, gy };
+      if (all) all.push(o);
+      if (!best || sc > best.sc) best = o;
     }
   }
   if (best) return best;
@@ -427,24 +433,77 @@ function aiAttack(G, team) {
   if (!segClear(G, c.x, c.y, o.x, o.y, [c, o])) return null;
   return { sc: 0, dx: (o.x - c.x) / d, dy: (o.y - c.y) / d, pow: 0.85, tx: o.x, ty: o.y, gx: o.x, gy: o.y, atk: true };
 }
+// 上のレベルの CPU：突く前に、角度と強さを少しずつ変えて頭の中で転がし、ねらった球が入って手玉が落ちない突き方を選ぶ
+const AI_TRY = (() => { const o = []; for (const a of [0, 0.006, -0.006, 0.012, -0.012, 0.02, -0.02, 0.03, -0.03, 0.045, -0.045, 0.065, -0.065]) for (const w of [0, 0.15, 0.3, -0.1]) o.push([a, w]); return o; })();
+// 重くならないように、1回試すごとに止まる（aiUpdate が1コマに aiSeeStep 回ずつ進める）。見つからなければ null
+function* aiSee(G, t, top) {
+  let n = 0;
+  const all = []; aiPlan(G, t, all); all.sort((a, b) => b.sc - a.sc);
+  for (const pl of all.slice(0, 1 + Math.round(3 * top))) {   // 良さそうな順に、いくつかの球とポケットを試す
+    const tg = G.balls.find(b => b.alive && b.kind === 'obj' && b.x === pl.tx && b.y === pl.ty); if (!tg) continue;
+    const base = Math.atan2(pl.dy, pl.dx), m = Math.round(AI_TRY.length * top);
+    for (let i = 0; i < m; i++) {
+      if (n++ >= P.aiSeeMax) return null;
+      const [da, dw] = AI_TRY[i], a = base + da, pow = clamp(pl.pow + dw, 0.1, 1);
+      if (aiRoll(G, t, a, pow, tg.id)) return { ...pl, dx: Math.cos(a), dy: Math.sin(a), pow, seen: true, id: tg.id };
+      yield;
+    }
+  }
+  // まっすぐ入る道が無い：ぐるりと向きを変えて試し、どれか自分の球が入る突き方（クッションや玉突き）を探す
+  const k = Math.round(32 * top);
+  for (let i = 0; i < k; i++) for (const pow of [0.6, 0.95]) {
+    if (n++ >= P.aiSeeMax) return null;
+    const a = (i / k) * Math.PI * 2 + 0.05;
+    if (aiRoll(G, t, a, pow, null)) return { sc: 0, dx: Math.cos(a), dy: Math.sin(a), pow, tx: 0, ty: 0, gx: 0, gy: 0, seen: true, id: null };
+    yield;
+  }
+  return null;
+}
+// 頭の中で転がす：自分の手玉が落ちず、ねらった球（id。null なら自分の色のどれか）が入れば true
+function aiRoll(G, t, a, pow, id) {
+  const S2 = { phase: 'see', t: G.t, stop: 0, lastStop: G.t, ev: [], pk: G.pk, smash: [0, 0], balls: G.balls.map(b => ({ ...b })) };
+  const c = S2.balls.find(b => b.id === G.cue[t].id), v = powSpeed(pow), mine = S2.balls.filter(b => b.alive && b.kind === 'obj' && b.team === t && (id === null || b.id === id));
+  c.vx = Math.cos(a) * v; c.vy = Math.sin(a) * v;
+  const moving = () => S2.balls.some(b => b.alive && (b.vx || b.vy));
+  for (let k = 0; k < 110 && c.alive && mine.every(b => b.alive) && moving(); k++) physics(S2, 1 / 30);
+  if (!c.alive || mine.every(b => b.alive)) return false;
+  for (let k = 0; k < 60 && c.alive && moving(); k++) physics(S2, 1 / 30);   // 入ったあと、手玉が遅れて落ちないか
+  return c.alive && !S2.balls.some(b => b.kind === 'obj' && b.team !== t && b.alive !== G.balls.find(x => x.id === b.id).alive);   // 相手の球を落としてあげない
+}
 function aiBreakDelay(G, t) { const A = G.ai; A.aiming = true; A.atk = false; A.smash = false; A.think = A.thinkMax = P.aiBreak[0] + (P.aiBreak[1] - P.aiBreak[0]) * G.rnd(); }
 function aiUpdate(G, t, dt) {
   const A = G.ai, c = G.cue[t];
-  if (!canShoot(G, t) || Math.hypot(c.vx, c.vy) > P.aiWaitV * 1.5) { if (!canShoot(G, t)) { A.aiming = false; A.plan = null; } return; }
+  // 上の方の CPU は手玉が止まるのを待たない（試して確かめるので）
+  if (!canShoot(G, t) || (Math.hypot(c.vx, c.vy) > P.aiWaitV * 1.5 && aiTop(G.lvl) < 0.5)) { if (!canShoot(G, t)) { A.aiming = false; A.plan = null; } return; }
   if (!A.aiming) {
     A.aiming = true; A.think = A.thinkMax = aiThinkT(G.lvl) * (0.75 + 0.5 * G.rnd());
     A.atk = G.rnd() < Math.min(P.aiAtkMax, P.aiAtk0 + P.aiAtkK * aiLv(G.lvl));
     A.smash = G.rnd() < Math.min(P.aiSmashMax, P.aiSmash0 + P.aiSmashK * aiLv(G.lvl));
     if (A.smash) { A.think += P.smashHold; A.thinkMax = A.think; }   // 溜める時間も見せる
+    A.see = null; A.seeWait = 0;
   }
   A.plan = (A.atk && aiAttack(G, t)) || aiPlan(G, t);
+  // 上のレベル：構えている間に、入る突き方を少しずつ探す
+  const top = aiTop(G.lvl), look = top > 0 && A.plan && !A.plan.atk;
+  if (look) {
+    if (!A.see) A.see = { it: aiSee(G, t, top), done: false, res: null };
+    for (let k = 0; k < P.aiSeeStep && !A.see.done; k++) { const r = A.see.it.next(); if (r.done) { A.see.done = true; A.see.res = r.value; } }
+  }
   A.think -= dt;
   if (A.think <= 0 && A.plan) {
+    if (look && !A.see.done && (A.seeWait += dt) < P.aiSeeWait) return;   // 探し終わるまで少しだけ待つ
+    if (look && A.see.res) {   // 探したあとに台が動いて入らなくなっていたら、時間の許すかぎり探しなおす
+      const r = A.see.res;
+      if (aiRoll(G, t, Math.atan2(r.dy, r.dx), r.pow, r.id)) A.plan = r;
+      else if ((A.seeWait += dt) < P.aiSeeWait) { A.see = null; return; }
+    }
+    A.see = null;
     // ぶれ（正規分布）
-    const g = (G.rnd() + G.rnd() + G.rnd() - 1.5) * 1.41, e = g * aiErr(G.lvl), cs = Math.cos(e), sn = Math.sin(e);
-    const pw = clamp(A.plan.pow * (1 + (G.rnd() - 0.5) * 0.2), 0.1, 1);
-    const sm = A.smash && (A.plan.atk || A.plan.bash || A.plan.pow > 0.8);
+    const g = (G.rnd() + G.rnd() + G.rnd() - 1.5) * 1.41, e = g * aiErr(G.lvl) * (A.plan.seen ? 1 - top : 1), cs = Math.cos(e), sn = Math.sin(e);
+    const pw = A.plan.seen ? A.plan.pow : clamp(A.plan.pow * (1 + (G.rnd() - 0.5) * 0.2 * (1 - 0.8 * top)), 0.1, 1);
+    const sm = A.smash && (A.plan.atk || A.plan.bash || (A.plan.pow > 0.8 && !A.plan.seen));   // 試して決めた突きは、スマッシュにすると外れるのでしない
     shoot(G, t, A.plan.dx * cs - A.plan.dy * sn, A.plan.dx * sn + A.plan.dy * cs, pw, sm);
+    if (top > 0) { const m = 1 - (1 - P.aiCdTop) * top; G.cd[t] *= m; G.cdMax[t] *= m; }
     A.aiming = false; A.plan = null;
   }
 }
@@ -470,7 +529,7 @@ function predict(G, team, dx, dy) {
 
 // ================= 表示・入力・音 =================
 const $ = id => document.getElementById(id);
-const VERSION = '0.6.1';
+const VERSION = '0.6.2';
 const cv = $('cv'); let cx = cv.getContext('2d');   // リプレイと動画を描く間だけ、別のキャンバスに差し替える
 const RAIL = 30;
 let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
@@ -479,6 +538,8 @@ const store = {
   set(k, v) { try { localStorage.setItem('dbb_' + k, JSON.stringify(v)); } catch (e) { } }
 };
 // lv：いま挑んでいるレベル（閉じても続きから）。best：これまでに到達した一番高いレベル
+// 区切り：10レベルごと。負けたら Lv1 からか、到達した一番高い区切り（Lv10・20…）からかを選べる
+const CP = 10, cpLv = () => Math.floor(best / CP) * CP;
 let lv = Math.max(1, store.get('runLv', 1) | 0), best = Math.max(lv, store.get('bestLv', 0) | 0), sound = store.get('snd', true);
 let G = null, paused = true, started = false, seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
 const FX = { parts: [], rings: [], texts: [], falls: [], shake: 0, flash: 0, thrust: [0, 0], readyPop: 0, aiAng: null, aiPull: 0, big: null,
@@ -1041,6 +1102,8 @@ function showResult() {
   rkHintUI();
   $('bSave').disabled = true; cardBlob = null; makeCard(r);
   rkOverUI();
+  $('bRetry').textContent = r.win ? 'つぎへ（Lv.' + lv + '）' : 'Lv.1 から';
+  $('bRetryCp').textContent = !r.win && cpLv() > 1 ? 'Lv.' + cpLv() + ' から（区切り）' : '';
   $('result').classList.add('show');
 }
 function togglePause(on) {
@@ -1715,6 +1778,9 @@ $('bResume').addEventListener('click', () => togglePause(false));
 $('bRestart').addEventListener('click', () => { $('pause').classList.remove('show'); newMatch(); });
 $('bSound').addEventListener('click', () => { audio(); setSound(!sound); });
 $('bGo').addEventListener('click', () => { audio(); $('start').classList.remove('show'); newMatch(); });
+const fromCp = () => { lv = cpLv(); store.set('runLv', lv); };
+$('bGoCp').addEventListener('click', () => { audio(); fromCp(); $('start').classList.remove('show'); newMatch(); });
+$('bRetryCp').addEventListener('click', () => { audio(); fromCp(); newMatch(); });
 $('bRetry').addEventListener('click', () => { audio(); newMatch(); });
 $('bShare').addEventListener('click', share);
 $('bRank').addEventListener('click', () => rkOpen());
@@ -1730,7 +1796,7 @@ $('bVideo').addEventListener('click', () => VID.st === 2 ? vidSave() : vidStart(
 setSound(sound); fit();
 G = newGame(seed, lv - 1); updDots(0); updDots(1); updHud();
 if (!store.get('seen', 0)) $('help').classList.add('show');
-else { $('sBest').textContent = lv > 1 ? `Lv.${lv} から再開（最高 Lv.${best}）` : best > 1 ? '最高 Lv.' + best : ''; $('start').classList.add('show'); }
+else { $('sBest').textContent = lv > 1 ? `Lv.${lv} から再開（最高 Lv.${best}）` : best > 1 ? '最高 Lv.' + best : ''; $('bGoCp').textContent = lv === 1 && cpLv() > 1 ? 'Lv.' + cpLv() + ' から（区切り）' : ''; $('start').classList.add('show'); }
 requestAnimationFrame(t => { last = t; fit(); requestAnimationFrame(loop); });
 window.__G = { get G() { return G; }, P, IN, shoot, newMatch, get RP() { return RP; }, RV, VID, rvOpen, vidStart, get lv() { return lv; }, set lv(v) { lv = v; } };
 </script>
