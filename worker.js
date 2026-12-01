@@ -1,5 +1,5 @@
 // 同時ビリヤード：ランキングと遊んだ回数の API。それ以外のパスは静的ファイル（index.html など）をそのまま返す
-//   GET  /api/rank               → {all:[…], day:[…], today:'YYYY-MM-DD'}。1件は {id,u,s,t}（u なまえ、s 最高連勝数、t 登録時刻）
+//   GET  /api/rank               → {all:[…], day:[…], today:'YYYY-MM-DD'}。1件は {id,u,s,t}（u なまえ、s 到達レベル、t 登録時刻）
 //   POST /api/rank {s,u,d,at}    → 中身を検証し、全期間か今日の上位に入れば保存して {pos,dpos,id,best,…上と同じ一覧}
 //                                  d は端末番号（無いものは受け付けない）。各一覧に1端末1件（自己ベストだけ）。より良い記録なら入れ替えて best=true
 //                                  at はその記録を出した時刻。今日の一覧には、今日出した記録だけを入れる（ゲームは自己ベストを送る）
@@ -16,7 +16,7 @@
 import {DurableObject} from 'cloudflare:workers';
 
 const KEEP=100;
-const STREAK_MAX=999;   // 受け付ける最高連勝数（ありえない数だけを断る。うその記録は集計ページで消す）
+const STREAK_MAX=999;   // 受け付ける最高レベル（ありえない数だけを断る。うその記録は集計ページで消す）
 // なまえ：ひらがな・カタカナ・「ー」で8文字まで（空なら名無し）。よくある悪口は弾く（カタカナはひらがなに直して比べる）
 const NAME_NG=['しね','しんで','ころす','ころせ','ちんこ','ちんぽ','まんこ','せっくす','れいぷ','きちがい','がいじ','うんこ','ぶす','かす'];
 const hira=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
@@ -51,6 +51,10 @@ async function devHash(d){
   return [...h.slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 const pub=l=>l.map(({dh,...e})=>e);
+// 同じ人か：同じ端末か、同じなまえ（ななしどうしは別人とみなす）
+const same=(a,b)=>a.dh===b.dh||(!!a.u&&a.u===b.u);
+// 1人1件にする（並びは記録の高い順なので、先に出た＝いちばん高い記録を残す）
+const uniq=l=>{const o=[];for(const e of l)if(!o.some(x=>same(x,e)))o.push(e);return o;};
 const jstDay=t=>new Date(t+9*3600e3).toISOString().slice(0,10);   // 日本時間の日付
 
 // ランキングを持つ Durable Object（1つだけ使う）。中の処理は1件ずつ順番に動くので、同時に書いても壊れない
@@ -61,27 +65,27 @@ export class Board extends DurableObject{
   }
   async lists(){
     const s=this.ctx.storage,today=jstDay(Date.now());
-    const all=(await s.get('all'))||[],day=(await s.get('day'))||{d:today,l:[]};
-    return {all,day:day.d===today?day.l:[],today};
+    const all=(await s.get('lvAll'))||[],day=(await s.get('lvDay'))||{d:today,l:[]};   // 到達レベルの一覧（0.6.1 から。以前の連勝の一覧 all / day は残しているが使わない）
+    return {all:uniq(all),day:uniq(day.d===today?day.l:[]),today};
   }
   async view(){const L=await this.lists();return {all:pub(L.all),day:pub(L.day),today:L.today};}
   async submit(v){
     const L=await this.lists();
     // その一覧に入るか。入るなら、入れ替える自分の古い記録の位置（無ければ -1）
     const plan=l=>{
-      const i=l.findIndex(e=>e.dh===v.dh);
-      if(i>=0)return v.s>l[i].s?{i}:null;
+      const m=l.filter(e=>same(e,v));   // 端末となまえで、別々の記録が2件あたることもある
+      if(m.length)return v.s>Math.max(...m.map(e=>e.s))?{i:0}:null;
       return l.length<KEEP||v.s>l[l.length-1].s?{i:-1}:null;
     };
     const pA=plan(L.all),pD=v.day===false?null:plan(L.day),posOf=(l,id)=>{const i=id?l.findIndex(x=>x.id===id):-1;return i>=0?i+1:null;};
-    const mine=l=>(l.find(e=>e.dh===v.dh)||{}).id;   // 入らなかったときは、今載っている自分の順位を返す
+    const mine=l=>(l.find(e=>same(e,v))||{}).id;   // 入らなかったときは、今載っている自分の順位を返す
     let id=null;
     if(pA||pD){
       const e={id:crypto.randomUUID().slice(0,8),t:Date.now(),s:v.s,u:v.u,dh:v.dh};id=e.id;
-      const add=(l,p)=>{if(p.i>=0)l.splice(p.i,1);l.push(e);l.sort((a,b)=>b.s-a.s||a.t-b.t);l.length=Math.min(l.length,KEEP);};
+      const add=(l,p)=>{for(let j=l.length-1;j>=0;j--)if(same(l[j],v))l.splice(j,1);l.push(e);l.sort((a,b)=>b.s-a.s||a.t-b.t);l.length=Math.min(l.length,KEEP);};
       const w={};
-      if(pA){add(L.all,pA);w.all=L.all;}
-      if(pD){add(L.day,pD);w.day={d:L.today,l:L.day};}
+      if(pA){add(L.all,pA);w.lvAll=L.all;}
+      if(pD){add(L.day,pD);w.lvDay={d:L.today,l:L.day};}
       await this.ctx.storage.put(w);
     }
     const out=await this.view();
@@ -144,8 +148,8 @@ export class Board extends DurableObject{
   }
   async remove(id){
     const L=await this.lists(),a=L.all.filter(e=>e.id!==id),d=L.day.filter(e=>e.id!==id),w={};
-    if(a.length!==L.all.length)w.all=a;
-    if(d.length!==L.day.length)w.day={d:L.today,l:d};
+    if(a.length!==L.all.length)w.lvAll=a;
+    if(d.length!==L.day.length)w.lvDay={d:L.today,l:d};
     if(Object.keys(w).length)await this.ctx.storage.put(w);
     return Object.keys(w).length>0;
   }
@@ -226,7 +230,7 @@ function analysisHtml(A,ver,hk){
 <h3>CPU の強さ（Lv）別</h3>
 <div class="sc"><table class="an"><tr><th></th><th>試合</th><th>勝率</th><th>勝ち</th><th>負け</th><th>やめた</th><th>勝ちの秒</th><th>延長</th><th>突いた</th><th>スマッシュ</th><th>白球アタック</th><th>連続IN</th><th>白球落とし</th></tr>
 ${row('すべて',A.all)}${tr||''}</table></div>
-<p><small>勝率は、やめた試合を除いて数える。「勝ちの秒」は勝った試合の秒の中央値。突いた〜白球落としは、やめた試合を除いた1試合あたりの平均（あなたの分）。Lv は連勝数＋1。</small></p>
+<p><small>勝率は、やめた試合を除いて数える。「勝ちの秒」は勝った試合の秒の中央値。突いた〜白球落としは、やめた試合を除いた1試合あたりの平均（あなたの分）。Lv は挑んだ CPU のレベル（0.6.1 から、勝つと +1〜2・負けると 1 に戻る）。</small></p>
 <form class="k" method="post" action="/stats">${hk}<input type="hidden" name="a" value="csv"><button>記録を CSV で保存（直近5万件）</button></form>`;
 }
 async function stats(req,env){
@@ -257,7 +261,7 @@ async function statsBody(env,k,a,id,ver,rs){
   const seen=new Map();
   for(const w of ['all','day'])view[w].forEach((e,i)=>{const x=seen.get(e.id)||{e,tags:[]};x.tags.push((w==='all'?'全期間':'今日')+' '+(i+1)+'位');seen.set(e.id,x);});
   const rows=[...seen.values()].sort((x,y)=>y.e.s-x.e.s||x.e.t-y.e.t);
-  const rk=rows.map(({e,tags})=>{const d=new Date(e.t+9*3600e3);return `<tr><td class="l">${esc(e.u||'ななし')}<small>${d.getUTCMonth()+1}/${d.getUTCDate()}　${esc(tags.join('・'))}</small></td><td>${e.s}連勝</td>
+  const rk=rows.map(({e,tags})=>{const d=new Date(e.t+9*3600e3);return `<tr><td class="l">${esc(e.u||'ななし')}<small>${d.getUTCMonth()+1}/${d.getUTCDate()}　${esc(tags.join('・'))}</small></td><td>Lv.${e.s}</td>
 <td><form method="post" action="/stats" onsubmit="return confirm('この記録をランキングから消します。よろしいですか？')">${hk}<input type="hidden" name="a" value="del"><input type="hidden" name="id" value="${esc(e.id)}"><button>消す</button></form></td></tr>`;}).join('');
   return page(`${msgHtml(r)}
 <div class="t"><div>プレイ回数<b>${st.plays.toLocaleString()}</b></div><div>プレイした人<b>${st.players.toLocaleString()}</b></div><div>ランキング登録<b>${rows.length.toLocaleString()}</b></div></div>
