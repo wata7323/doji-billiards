@@ -159,7 +159,7 @@ body.rv .hud{visibility:hidden}
   <p>勝つとCPUのレベルが上がります。<b>5個落として勝つと＋2</b>、時間切れの判定や延長での勝ちは＋1。負けると Lv.1 から、または到達した10レベルごとの区切り（Lv.10・20…）から選んでやり直せます。Lv.100 のCPUは最強です。とちゅうで閉じても、次はそのレベルから続きます。</p>
   <p>負けたときに到達したレベルが自己ベストなら、ランキングに登録できます。</p>
   </details>
-  <div class="ver">同時ビリヤード｜ver. 0.6.2</div>
+  <div class="ver">同時ビリヤード｜ver. 0.6.3</div>
 </div></div>
 
 <div class="ov" id="pause"><div class="card">
@@ -529,7 +529,7 @@ function predict(G, team, dx, dy) {
 
 // ================= 表示・入力・音 =================
 const $ = id => document.getElementById(id);
-const VERSION = '0.6.2';
+const VERSION = '0.6.3';
 const cv = $('cv'); let cx = cv.getContext('2d');   // リプレイと動画を描く間だけ、別のキャンバスに差し替える
 const RAIL = 30;
 let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
@@ -1011,7 +1011,7 @@ function newMatch() {
 }
 let overT = 0;
 function onOver(team) {
-  // 勝つとレベルが上がる（5個落としての勝ちは +2、判定・延長は +1）。負けると Lv1 から
+  // 勝つとレベルが上がる（5個落としての勝ちは +2、判定・延長は +1。結果画面には出さず、遊び方にだけ書く）。負けると Lv1 か区切りから
   const win = team === 0, prevBest = best, up = win ? (G.score[0] >= P.need && !G.ot ? 2 : 1) : 0, reached = lv;
   if (win) { lv += up; if (lv > best) { best = lv; store.set('bestLv', best); store.set('best_at', Date.now()); } SFX.win(); FX.big = { s: '勝ち！', size: 80, c: '#ffd23f', t: 0, life: 1 }; confetti(); }
   else { SFX.lose(); FX.big = { s: 'CPUの勝ち', size: 54, c: '#ff8b7f', t: 0, life: 1 }; }
@@ -1098,7 +1098,7 @@ function showResult() {
   $('rName').textContent = '「' + r.title.name + '」';
   $('rWhy').textContent = r.title.why;
   $('rNum').textContent = howWon(r);
-  $('rBest').textContent = r.win ? (r.up === 2 ? '5個で勝って +2 レベル！' : '+1 レベル（5個で勝つと +2）') + (r.newBest ? '　自己ベスト更新中' : '') : `Lv.${r.reached} まで到達（最高 Lv.${best}）`;
+  $('rBest').textContent = r.win ? (r.newBest ? '自己ベスト更新中' : `最高 Lv.${best}`) : `Lv.${r.reached} まで到達（最高 Lv.${best}）`;
   rkHintUI();
   $('bSave').disabled = true; cardBlob = null; makeCard(r);
   rkOverUI();

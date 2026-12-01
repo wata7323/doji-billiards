@@ -230,7 +230,7 @@ function analysisHtml(A,ver,hk){
 <h3>CPU の強さ（Lv）別</h3>
 <div class="sc"><table class="an"><tr><th></th><th>試合</th><th>勝率</th><th>勝ち</th><th>負け</th><th>やめた</th><th>勝ちの秒</th><th>延長</th><th>突いた</th><th>スマッシュ</th><th>白球アタック</th><th>連続IN</th><th>白球落とし</th></tr>
 ${row('すべて',A.all)}${tr||''}</table></div>
-<p><small>勝率は、やめた試合を除いて数える。「勝ちの秒」は勝った試合の秒の中央値。突いた〜白球落としは、やめた試合を除いた1試合あたりの平均（あなたの分）。Lv は挑んだ CPU のレベル（0.6.1 から、勝つと +1〜2・負けると 1 に戻る）。</small></p>
+<p><small>勝率は、やめた試合を除いて数える。「勝ちの秒」は勝った試合の秒の中央値。突いた〜白球落としは、やめた試合を除いた1試合あたりの平均（あなたの分）。Lv は挑んだ CPU のレベル（0.6.1 から、勝つと +1〜2・負けると 1 か区切りに戻る）。</small></p>
 <form class="k" method="post" action="/stats">${hk}<input type="hidden" name="a" value="csv"><button>記録を CSV で保存（直近5万件）</button></form>`;
 }
 async function stats(req,env){
